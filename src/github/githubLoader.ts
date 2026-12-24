@@ -13,6 +13,40 @@ export interface GitHubFileItem {
   lang: UniversalLang;
 }
 
+export interface LoadedGitHubTree {
+  owner: string;
+  repo: string;
+  branch: string;
+  files: GitHubFileItem[];
+  skippedLargeCount: number;
+  truncated: boolean;
+}
+
+export interface GitHubLoadProgress {
+  loaded: number;
+  total: number;
+  failed: number;
+  currentPath: string;
+}
+
+export interface GitHubBatchResult {
+  files: ProjectFile[];
+  failedPaths: string[];
+  cancelled: boolean;
+}
+
+export interface TaiNoiDungOptions {
+  concurrency?: number;
+  signal?: AbortSignal;
+  onProgress?: (progress: GitHubLoadProgress) => void;
+}
+
+/** Giới hạn kích thước mỗi tệp văn bản (1 MB) để tránh treo Monaco / đầy IndexedDB. */
+export const MAX_GITHUB_FILE_BYTES = 1_000_000;
+
+/** Số kết nối tải song song mặc định khi nạp nhiều tệp từ raw.githubusercontent.com. */
+export const DEFAULT_GITHUB_CONCURRENCY = 6;
+
 const SUPPORTED_EXTS = [
   '.js',
   '.jsx',
@@ -22,6 +56,7 @@ const SUPPORTED_EXTS = [
   '.tsx',
   '.html',
   '.htm',
+  '.css',
   '.py',
   '.rs',
   '.c',
@@ -32,7 +67,16 @@ const SUPPORTED_EXTS = [
   '.hpp',
 ];
 
-const IGNORED_SEGMENTS = ['node_modules/', 'dist/', 'build/', 'target/', '.git/', 'vendor/', '__pycache__/'];
+// Chỉ bỏ qua đúng thư mục phụ thuộc/build theo ranh giới '/', tránh loại nhầm "src/rebuild/..."
+const IGNORED_PATH_REGEX =
+  /(?:^|\/)(?:node_modules|dist|build|target|\.git|vendor|__pycache__)\//i;
+
+function encodePathSegments(rawPath: string): string {
+  return rawPath
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+}
 
 /**
  * Tách owner/repo/branch từ URL GitHub bất kỳ (hỗ trợ cả dạng ngắn "owner/repo").
@@ -65,15 +109,9 @@ export function parseGitHubUrl(input: string): ParsedGitHubRepo | null {
   }
 }
 
-export interface LoadedGitHubTree {
-  owner: string;
-  repo: string;
-  branch: string;
-  files: GitHubFileItem[];
-}
-
 /**
- * Đọc cây thư mục tệp mã nguồn của repo GitHub công khai qua GitHub REST API (chạy 100% client-side).
+ * Đọc toàn bộ cây thư mục tệp mã nguồn của repo GitHub công khai qua GitHub REST API (chạy 100% client-side).
+ * Không giới hạn số lượng tệp; chỉ lọc thư mục build/vendor và bỏ qua tệp vượt quá 1 MB.
  */
 export async function taiCayThuMucGitHub(repoInfo: ParsedGitHubRepo): Promise<LoadedGitHubTree> {
   let branch = repoInfo.branch;
@@ -84,10 +122,14 @@ export async function taiCayThuMucGitHub(repoInfo: ParsedGitHubRepo): Promise<Lo
       { headers: { Accept: 'application/vnd.github+json' } }
     );
     if (metaRes.status === 404) {
-      throw new Error('Không tìm thấy repo công khai này trên GitHub (hoặc repo đang ở chế độ riêng tư).');
+      throw new Error(
+        'Không tìm thấy repo công khai này trên GitHub (hoặc repo đang ở chế độ riêng tư).'
+      );
     }
     if (metaRes.status === 403) {
-      throw new Error('Đã chạm giới hạn lượt gọi GitHub API ẩn danh (60 lần/giờ). Bạn thử lại sau ít phút nhé.');
+      throw new Error(
+        'Đã chạm giới hạn lượt gọi GitHub API ẩn danh (60 lần/giờ). Bạn thử lại sau ít phút nhé.'
+      );
     }
     if (!metaRes.ok) {
       throw new Error(`Lỗi GitHub API (HTTP ${metaRes.status}).`);
@@ -103,25 +145,41 @@ export async function taiCayThuMucGitHub(repoInfo: ParsedGitHubRepo): Promise<Lo
     { headers: { Accept: 'application/vnd.github+json' } }
   );
 
+  if (treeRes.status === 404) {
+    throw new Error(`Không tìm thấy nhánh "${branch}" trong repo ${repoInfo.owner}/${repoInfo.repo}.`);
+  }
+  if (treeRes.status === 403) {
+    throw new Error(
+      'Đã chạm giới hạn lượt gọi GitHub API ẩn danh (60 lần/giờ). Bạn thử lại sau ít phút nhé.'
+    );
+  }
   if (!treeRes.ok) {
     throw new Error(`Không đọc được cây thư mục nhánh "${branch}" (HTTP ${treeRes.status}).`);
   }
 
   const treeJson = (await treeRes.json()) as {
+    truncated?: boolean;
     tree?: Array<{ path: string; type: string; size?: number }>;
   };
 
   const items: GitHubFileItem[] = [];
+  let skippedLargeCount = 0;
+
   for (const node of treeJson.tree ?? []) {
     if (node.type !== 'blob') continue;
+    if (IGNORED_PATH_REGEX.test(node.path)) continue;
     const lower = node.path.toLowerCase();
-    if (IGNORED_SEGMENTS.some((seg) => lower.includes(seg))) continue;
     if (!SUPPORTED_EXTS.some((ext) => lower.endsWith(ext))) continue;
-    if ((node.size ?? 0) > 250_000) continue; // Bỏ qua file quá nặng (>250KB)
+
+    const size = node.size ?? 0;
+    if (size > MAX_GITHUB_FILE_BYTES) {
+      skippedLargeCount += 1;
+      continue;
+    }
 
     items.push({
       path: node.path,
-      size: node.size ?? 0,
+      size,
       lang: nhanDienNgonNguTuTenFile(node.path),
     });
   }
@@ -131,61 +189,106 @@ export async function taiCayThuMucGitHub(repoInfo: ParsedGitHubRepo): Promise<Lo
     owner: repoInfo.owner,
     repo: repoInfo.repo,
     branch,
-    files: items.slice(0, 120),
+    files: items,
+    skippedLargeCount,
+    truncated: Boolean(treeJson.truncated),
   };
 }
 
 function mapTargetLang(lang: UniversalLang): TargetLang {
   if (lang === 'python') return 'python';
-  if (lang === 'html') return 'html';
+  if (lang === 'html' || lang === 'css') return 'html';
   return 'javascript';
 }
 
 /**
- * Tải nội dung gốc của một danh sách tệp từ raw.githubusercontent.com và tạo ProjectFile universal.
+ * Tải nội dung gốc của danh sách tệp từ raw.githubusercontent.com theo hàng đợi giới hạn đồng thời.
+ * Hỗ trợ báo tiến độ, hủy giữa chừng qua AbortSignal và giữ lại các tệp đã tải thành công nếu vài tệp lỗi.
  */
 export async function taiNoiDungFileGitHub(
   owner: string,
   repo: string,
   branch: string,
-  paths: string[]
-): Promise<ProjectFile[]> {
+  paths: string[],
+  options: TaiNoiDungOptions = {}
+): Promise<GitHubBatchResult> {
+  const total = paths.length;
+  if (total === 0) {
+    return { files: [], failedPaths: [], cancelled: false };
+  }
+
+  const concurrency = Math.max(1, Math.min(12, options.concurrency ?? DEFAULT_GITHUB_CONCURRENCY));
+  const signal = options.signal;
   const now = Date.now();
   const rootFolder = `${repo}`;
+  const encodedBranch = encodePathSegments(branch);
 
-  const results = await Promise.all(
-    paths.map(async (filePath) => {
-      const encodedPath = filePath
-        .split('/')
-        .map((seg) => encodeURIComponent(seg))
-        .join('/');
-      const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(
-        branch
-      )}/${encodedPath}`;
-      const res = await fetch(rawUrl);
-      if (!res.ok) {
-        throw new Error(`Không tải được tệp ${filePath} (HTTP ${res.status}).`);
+  const orderedFiles: Array<ProjectFile | null> = new Array(total).fill(null);
+  const failedPaths: string[] = [];
+  let nextIndex = 0;
+  let loaded = 0;
+  let failed = 0;
+  let cancelled = false;
+
+  const worker = async () => {
+    while (true) {
+      if (signal?.aborted) {
+        cancelled = true;
+        return;
       }
-      const content = await res.text();
-      const parts = filePath.split('/');
-      const name = parts.pop() || filePath;
-      const folder = parts.length > 0 ? `${rootFolder}/${parts.join('/')}` : rootFolder;
-      const universalLang = nhanDienNgonNguTuTenFile(name);
+      const idx = nextIndex;
+      nextIndex += 1;
+      if (idx >= total) return;
 
-      const file: ProjectFile = {
-        id: `gh-${now}-${Math.random().toString(36).slice(2, 7)}`,
-        name,
-        folder,
-        content,
-        targetLang: mapTargetLang(universalLang),
-        universalLang,
-        origin: 'universal',
-        githubMeta: { owner, repo, branch, path: filePath },
-        updatedAt: now,
-      };
-      return file;
-    })
-  );
+      const filePath = paths[idx];
+      const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${encodedBranch}/${encodePathSegments(
+        filePath
+      )}`;
 
-  return results;
+      try {
+        const res = await fetch(rawUrl, { signal });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const content = await res.text();
+        const parts = filePath.split('/');
+        const name = parts.pop() || filePath;
+        const folder = parts.length > 0 ? `${rootFolder}/${parts.join('/')}` : rootFolder;
+        const universalLang = nhanDienNgonNguTuTenFile(name);
+
+        orderedFiles[idx] = {
+          id: `gh-${now}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+          name,
+          folder,
+          content,
+          targetLang: mapTargetLang(universalLang),
+          universalLang,
+          origin: 'universal',
+          githubMeta: { owner, repo, branch, path: filePath },
+          updatedAt: now,
+        };
+      } catch (err) {
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+          cancelled = true;
+          return;
+        }
+        failed += 1;
+        failedPaths.push(filePath);
+      } finally {
+        if (!signal?.aborted) {
+          loaded += 1;
+          options.onProgress?.({ loaded, total, failed, currentPath: filePath });
+        }
+      }
+    }
+  };
+
+  const workerCount = Math.min(concurrency, total);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  return {
+    files: orderedFiles.filter((f): f is ProjectFile => f !== null),
+    failedPaths,
+    cancelled,
+  };
 }

@@ -29,7 +29,7 @@ const KY_HIEU_NHANH: Array<{ label: string; value: string; aria: string }> = [
 ];
 
 /**
- * Thanh nút ký hiệu nhanh chỉ hiện trên điện thoại/tablet (< 1024px) giúp gõ code đỡ vất vả.
+ * Thanh nút ký hiệu nhanh chỉ hiện trên điện thoại (< 768px, md:hidden) giúp gõ code đỡ vất vả.
  * Dùng onMouseDown preventDefault để không làm mất focus hoặc đóng bàn phím ảo.
  */
 export const MobileSymbolBar: React.FC<MobileSymbolBarProps> = ({
@@ -46,7 +46,7 @@ export const MobileSymbolBar: React.FC<MobileSymbolBarProps> = ({
       role="toolbar"
       aria-label="Thanh ký hiệu gõ nhanh trên di động"
       data-testid="mobile-symbol-bar"
-      className="flex h-9 shrink-0 items-center gap-1 border-t border-[#262a35] bg-[#171920] px-1.5 lg:hidden"
+      className="flex h-9 shrink-0 items-center gap-1 border-t border-[#262a35] bg-[#171920] px-1.5 md:hidden"
     >
       <div className="flex shrink-0 items-center gap-0.5 border-r border-[#262a35] pr-1">
         <button

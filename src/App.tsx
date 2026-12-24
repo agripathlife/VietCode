@@ -1,22 +1,41 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Code2, Eye, FolderOpen, TerminalSquare } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronUp,
+  Code,
+  Code2,
+  Eye,
+  FolderOpen,
+  Maximize2,
+  Search,
+  TerminalSquare,
+} from 'lucide-react';
+import { ActivityRail, type SidebarTab } from './components/ActivityRail';
+import { CliRuntimeBanner } from './components/CliRuntimeBanner';
 import { ConfirmDialog } from './components/ConfirmDialog';
-import { EditorPane, type EditorPaneHandle } from './components/EditorPane';
+import { EditorPane, type EditorPaneHandle, type EditorSubTab } from './components/EditorPane';
 import { ExplorerPanel } from './components/ExplorerPanel';
+import { FileTabBar } from './components/FileTabBar';
 import { GitHubImportModal } from './components/GitHubImportModal';
+import { GlobalSearchPanel } from './components/GlobalSearchPanel';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { PreviewPane, type RightTab } from './components/PreviewPane';
+import type { ThongTinBoNho } from './components/OverflowMenu';
+import { PreviewPane } from './components/PreviewPane';
 import { PWAUpdatePrompt } from './components/PWAUpdatePrompt';
+import { QuickOpenModal } from './components/QuickOpenModal';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { TerminalPanel } from './components/TerminalPanel';
 import { TopBar } from './components/TopBar';
 import { TuDienPanel } from './components/TuDienPanel';
 import { taoMauDaNgonNgu } from './data/mauDaNgonNgu';
+import { ganThuocTinhDongHtml } from './runtime/ganDongSoiHover';
 import { ghepTepWebCucBo } from './runtime/ghepDuAnWeb';
 import { chayCodePython, daNapPyodide } from './runtime/pyodideRunner';
 import {
   taoSrcDocHtml,
   taoSrcDocJavaScript,
-  type RuntimeBridgeMessage,
+  type SandboxIncomingMessage,
 } from './runtime/taoSrcDoc';
 import {
   kiemTraVaBaoVeBoNho,
@@ -35,9 +54,20 @@ import {
   nhanDienNgonNguTuTenFile,
 } from './transpiler/universal/universalEngine';
 import type { CodeViewMode, IdentifierMode, LogEntry, ProjectFile, TargetLang } from './types';
+import {
+  CAU_HINH_BO_CUC_MAC_DINH,
+  KHOA_BO_CUC_STORAGE,
+  capNhatBadgeChuaDoc,
+  chuanHoaCauHinhBoCuc,
+  chuoiNhanBadge,
+  taoBadgeRong,
+  xacDinhNhomBoCuc,
+  type BadgeLogChuaDoc,
+  type CauHinhBoCuc,
+  type CheDoTerminal,
+} from './utils/boCuc';
 
-type SidebarTab = 'explorer' | 'dictionary';
-type MobileView = 'files' | 'editor' | 'preview' | 'dictionary';
+type MobileView = 'files' | 'search' | 'dictionary' | 'editor' | 'preview' | 'code' | 'terminal';
 
 function taoThoiGian(): string {
   return new Date().toLocaleTimeString('vi-VN', { hour12: false });
@@ -45,6 +75,16 @@ function taoThoiGian(): string {
 
 function taoLogId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function docCauHinhBoCuc(): CauHinhBoCuc {
+  try {
+    const raw = window.localStorage.getItem(KHOA_BO_CUC_STORAGE);
+    if (!raw) return CAU_HINH_BO_CUC_MAC_DINH;
+    return chuanHoaCauHinhBoCuc(JSON.parse(raw) as Partial<CauHinhBoCuc>);
+  } catch {
+    return CAU_HINH_BO_CUC_MAC_DINH;
+  }
 }
 
 export default function App() {
@@ -55,34 +95,106 @@ export default function App() {
 
   const [identifierMode, setIdentifierMode] = useState<IdentifierMode>('khong_dau');
   const [codeViewMode, setCodeViewMode] = useState<CodeViewMode>('vi');
+
+  // Thanh icon trái (desktop): mặc định thu gọn theo lựa chọn của người dùng
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('explorer');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [rightTab, setRightTab] = useState<RightTab>('code');
-  const [terminalOpen, setTerminalOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchFocusTrigger, setSearchFocusTrigger] = useState(0);
+
+  // Tab phụ bên trong khung Soạn thảo trên desktop: Soạn thảo | Mã đích
+  const [editorSubTab, setEditorSubTab] = useState<EditorSubTab>('edit');
+
+  // Trạng thái Terminal tách riêng theo chế độ Web (mặc định thu gọn) và CLI (mặc định mở song song)
+  const [webTerminalState, setWebTerminalState] = useState<CheDoTerminal>('collapsed');
+  const [cliTerminalState, setCliTerminalState] = useState<CheDoTerminal>('open');
+
+  // Mobile view & modals
   const [mobileView, setMobileView] = useState<MobileView>('editor');
   const [githubModalOpen, setGithubModalOpen] = useState(false);
+  const [quickOpenOpen, setQuickOpenOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
-  // Kích thước các khung chia (desktop)
-  const [sidebarWidth, setSidebarWidth] = useState(250);
-  const [rightPaneRatio, setRightPaneRatio] = useState(0.42);
-  const [terminalHeight, setTerminalHeight] = useState(185);
+  // Kích thước các khung chia (desktop, nhớ trong localStorage)
+  const [layoutSizes, setLayoutSizes] = useState<CauHinhBoCuc>(() => docCauHinhBoCuc());
 
-  // Runtime & Log
+  // Runtime, Log & Badge chưa đọc
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [unreadBadge, setUnreadBadge] = useState<BadgeLogChuaDoc>(() => taoBadgeRong());
+  const [badgePulseKey, setBadgePulseKey] = useState(0);
+  const [storageInfo, setStorageInfo] = useState<ThongTinBoNho>({});
   const [srcDoc, setSrcDoc] = useState('');
   const [iframeKey, setIframeKey] = useState(0);
   const [hasRunOnce, setHasRunOnce] = useState(false);
   const [isRunningPython, setIsRunningPython] = useState(false);
   const [pyodideReady, setPyodideReady] = useState(false);
+  const [inspectHover, setInspectHover] = useState(true);
+  const [hoveredLine, setHoveredLine] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectFile | null>(null);
 
   const activeRunIdRef = useRef<string>('');
   const runLogCountRef = useRef<number>(0);
   const runLogCappedRef = useRef<boolean>(false);
+  const inspectHoverRef = useRef<boolean>(true);
+  const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
   const savedSignaturesRef = useRef<Map<string, string>>(new Map());
   const editorRef = useRef<EditorPaneHandle>(null);
   const mainRowRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
+
+  const activeFile = useMemo(
+    () => files.find((f) => f.id === activeId) ?? null,
+    [files, activeId]
+  );
+
+  const isUniversalFile = Boolean(activeFile?.origin === 'universal' && activeFile.universalLang);
+  const targetLang: TargetLang = activeFile?.targetLang ?? 'javascript';
+  const layoutMode = xacDinhNhomBoCuc(targetLang, activeFile?.universalLang);
+  const isWebMode = layoutMode === 'web';
+  const currentTerminalState = isWebMode ? webTerminalState : cliTerminalState;
+  const setCurrentTerminalState = isWebMode ? setWebTerminalState : setCliTerminalState;
+
+  const isExternalRuntime =
+    isUniversalFile && activeFile?.universalLang
+      ? layProfileNgonNgu(activeFile.universalLang).runtime === 'external'
+      : targetLang === 'rust' || targetLang === 'c' || targetLang === 'cpp';
+  const isRunning = isRunningPython || (hasRunOnce && targetLang !== 'python' && !isExternalRuntime);
+
+  // Theo dõi breakpoint desktop (>= 1024px) để chỉ mount đúng 1 khung Preview/Sandbox duy nhất
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  // Ref để kiểm tra Terminal hiện có đang hiển thị hay thu gọn mà không gây re-subscribe listener
+  const terminalVisibleRef = useRef(false);
+  useEffect(() => {
+    terminalVisibleRef.current = isDesktop
+      ? currentTerminalState !== 'collapsed'
+      : mobileView === 'terminal';
+  }, [isDesktop, currentTerminalState, mobileView]);
+
+  // Xóa badge chưa đọc khi người dùng chủ động mở Terminal
+  useEffect(() => {
+    const visible = isDesktop ? currentTerminalState !== 'collapsed' : mobileView === 'terminal';
+    if (visible && unreadBadge.total > 0) {
+      setUnreadBadge(taoBadgeRong());
+    }
+  }, [isDesktop, currentTerminalState, mobileView, unreadBadge.total]);
+
+  // Lưu kích thước khung kéo vào localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(KHOA_BO_CUC_STORAGE, JSON.stringify(layoutSizes));
+    } catch {
+      // Bỏ qua nếu môi trường chặn localStorage
+    }
+  }, [layoutSizes]);
 
   const themLog = useCallback(
     (level: LogEntry['level'], message: string, vnLine?: number, sourceFile?: string) => {
@@ -97,11 +209,15 @@ export default function App() {
           sourceFile,
         },
       ]);
+      if (!terminalVisibleRef.current) {
+        setUnreadBadge((prev) => capNhatBadgeChuaDoc(prev, level, false));
+        setBadgePulseKey((k) => k + 1);
+      }
     },
     []
   );
 
-  // Khôi phục dự án từ IndexedDB (tự di trú từ v1 sang lưu riêng từng tệp v2) và bảo vệ bộ nhớ bền vững
+  // Khôi phục dự án từ IndexedDB v2 và kiểm tra hạn mức bộ nhớ bền vững
   useEffect(() => {
     let active = true;
     taiDuAnTuIndexedDB().then((snapshot) => {
@@ -111,16 +227,18 @@ export default function App() {
       setOpenIds(snapshot.openIds);
       setActiveId(snapshot.activeId);
       setHydrated(true);
-      const first = snapshot.files.find((f) => f.id === snapshot.activeId);
-      if (first && first.targetLang === 'html') {
-        setRightTab('preview');
-      }
-      themLog(
-        'system',
-        'VietCode PWA đã sẵn sàng. Bấm Ctrl+Enter (hoặc F5) để chạy mã, hoặc nhấn biểu tượng nhánh Git để mở repo GitHub bất kỳ.'
-      );
+      setLogs([
+        {
+          id: taoLogId(),
+          level: 'system',
+          message:
+            'VietCode PWA đã sẵn sàng. Ctrl+Enter / F5 để chạy, Ctrl+P mở nhanh tệp, Ctrl+Shift+F tìm toàn dự án.',
+          timestamp: taoThoiGian(),
+        },
+      ]);
       kiemTraVaBaoVeBoNho().then((quota) => {
         if (!active) return;
+        setStorageInfo(quota);
         if (typeof quota.percentUsed === 'number' && quota.percentUsed >= 80) {
           themLog(
             'warn',
@@ -134,7 +252,7 @@ export default function App() {
     };
   }, [themLog]);
 
-  // Tự lưu tăng dần xuống IndexedDB (chỉ ghi những tệp vừa sửa hoặc mới, debounce 300ms)
+  // Tự lưu tăng dần xuống IndexedDB v2 (debounce 300ms)
   useEffect(() => {
     if (!hydrated) return;
     const timer = window.setTimeout(() => {
@@ -145,17 +263,38 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [files, openIds, activeId, hydrated]);
 
-  // Nhận log từ iframe sandbox thông qua postMessage (kèm chặn tràn log ở phía trang chính)
+  // Nhận log và sự kiện soi hover từ iframe sandbox qua postMessage (kèm chặn tràn log ở trang chính)
   useEffect(() => {
     const MAX_PARENT_LOGS = 260;
-    const handleMessage = (event: MessageEvent<RuntimeBridgeMessage>) => {
+    const handleMessage = (event: MessageEvent<SandboxIncomingMessage>) => {
       const data = event.data;
       if (!data || data.source !== 'vietcode-sandbox') return;
       if (!activeRunIdRef.current || data.runId !== activeRunIdRef.current) return;
+
+      if ('type' in data) {
+        // Chỉ tin sự kiện soi hover phát ra đúng từ iframe Live Preview hiện hành
+        if (event.source !== previewIframeRef.current?.contentWindow) return;
+        if (data.type === 'VC_HOVER_LINE') {
+          if (!inspectHoverRef.current) return;
+          if (typeof data.line === 'number' && Number.isFinite(data.line) && data.line >= 1) {
+            setHoveredLine(Math.floor(data.line));
+          }
+          return;
+        }
+        if (data.type === 'VC_CLEAR_HOVER') {
+          setHoveredLine(null);
+          return;
+        }
+        return;
+      }
+
       if (runLogCountRef.current >= MAX_PARENT_LOGS) {
         if (!runLogCappedRef.current) {
           runLogCappedRef.current = true;
-          themLog('warn', 'Đã tạm ngừng nhận thêm log từ sandbox để bảo vệ giao diện. Bấm Dừng để ngắt mã.');
+          themLog(
+            'warn',
+            'Đã tạm ngừng nhận thêm log từ sandbox để bảo vệ giao diện. Bấm Dừng để ngắt mã.'
+          );
         }
         return;
       }
@@ -167,23 +306,27 @@ export default function App() {
     return () => window.removeEventListener('message', handleMessage);
   }, [themLog]);
 
-  const activeFile = useMemo(
-    () => files.find((f) => f.id === activeId) ?? null,
-    [files, activeId]
-  );
-
-  const isUniversalFile = Boolean(activeFile?.origin === 'universal' && activeFile.universalLang);
-  const targetLang: TargetLang = activeFile?.targetLang ?? 'javascript';
-  const isExternalRuntime =
-    isUniversalFile && activeFile?.universalLang
-      ? layProfileNgonNgu(activeFile.universalLang).runtime === 'external'
-      : targetLang === 'rust' || targetLang === 'c' || targetLang === 'cpp';
-  const isRunning = isRunningPython || (hasRunOnce && targetLang !== 'python' && !isExternalRuntime);
+  const handleToggleInspectHover = useCallback(() => {
+    const next = !inspectHoverRef.current;
+    inspectHoverRef.current = next;
+    setInspectHover(next);
+    if (!next) {
+      setHoveredLine(null);
+    }
+    try {
+      previewIframeRef.current?.contentWindow?.postMessage(
+        { source: 'vietcode-parent', type: 'VC_SET_INSPECT', enabled: next },
+        '*'
+      );
+    } catch {
+      // Bỏ qua nếu iframe chưa sẵn sàng
+    }
+  }, []);
 
   const rawActiveContent = activeFile?.content ?? '';
   const [debouncedPreviewContent, setDebouncedPreviewContent] = useState(rawActiveContent);
 
-  // Tệp nhỏ (< 1500 ký tự) chuyển mã tức thì; tệp lớn debounce 180ms để gõ không giật
+  // Tệp nhỏ (< 1500 ký tự) chuyển mã tức thì; tệp lớn debounce 180ms để gõ mượt
   useEffect(() => {
     if (rawActiveContent.length <= 1500) {
       setDebouncedPreviewContent(rawActiveContent);
@@ -198,8 +341,6 @@ export default function App() {
   const previewSourceContent =
     rawActiveContent.length <= 1500 ? rawActiveContent : debouncedPreviewContent;
 
-  // Với file phổ quát (GitHub / Rust / C / C++ / TS):
-  // file.content LUÔN giữ mã gốc hợp lệ. Khi xem ở chế độ 'vi', ta hiển thị bản ánh xạ 1-1 tiếng Việt.
   const universalVi = useMemo(() => {
     if (!isUniversalFile || !activeFile?.universalLang) return null;
     return chuyenSangTiengViet(activeFile.content, activeFile.universalLang);
@@ -218,7 +359,6 @@ export default function App() {
     return codeViewMode === 'vi' ? activeFile.content : universalVi?.code ?? activeFile.content;
   }, [activeFile, isUniversalFile, codeViewMode, universalVi]);
 
-  // Chuyển mã real-time (debounce với tệp lớn) cho tab Mã đích của file .vn
   const transpiled = useMemo(
     () =>
       isUniversalFile
@@ -232,7 +372,25 @@ export default function App() {
             warnings: [],
           }
         : transpileVietnamese(previewSourceContent, targetLang, identifierMode),
-    [isUniversalFile, activeFile?.content, previewSourceContent, targetLang, identifierMode, universalVi]
+    [
+      isUniversalFile,
+      activeFile?.content,
+      previewSourceContent,
+      targetLang,
+      identifierMode,
+      universalVi,
+    ]
+  );
+
+  // Hàm lấy nội dung hiển thị cho Tìm kiếm toàn dự án (hỗ trợ cả góc nhìn tiếng Việt của tệp phổ quát)
+  const getSearchContent = useCallback(
+    (file: ProjectFile) => {
+      if (file.origin === 'universal' && file.universalLang && codeViewMode === 'vi') {
+        return chuyenSangTiengViet(file.content, file.universalLang).code;
+      }
+      return file.content;
+    },
+    [codeViewMode]
   );
 
   const handleSelectFile = useCallback(
@@ -242,22 +400,29 @@ export default function App() {
       if (id !== activeId) {
         setHasRunOnce(false);
         setSrcDoc('');
+        setHoveredLine(null);
+        setEditorSubTab('edit');
       }
       setActiveId(id);
       setOpenIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-      if (found.origin === 'universal') {
-        setRightTab('code');
-      } else if (found.targetLang === 'html') {
-        setRightTab('preview');
-      } else if (
-        found.targetLang === 'python' ||
-        found.targetLang === 'rust' ||
-        found.targetLang === 'c' ||
-        found.targetLang === 'cpp'
-      ) {
-        setRightTab('code');
-      }
       setMobileView('editor');
+    },
+    [files, activeId]
+  );
+
+  const handleJumpToSearchResult = useCallback(
+    (fileId: string, line: number) => {
+      const found = files.find((f) => f.id === fileId);
+      if (!found) return;
+      if (fileId !== activeId) {
+        setHasRunOnce(false);
+        setSrcDoc('');
+      }
+      setActiveId(fileId);
+      setOpenIds((prev) => (prev.includes(fileId) ? prev : [...prev, fileId]));
+      setEditorSubTab('edit');
+      setMobileView('editor');
+      editorRef.current?.revealLine(line);
     },
     [files, activeId]
   );
@@ -280,7 +445,6 @@ export default function App() {
       setFiles((prev) =>
         prev.map((f) => {
           if (f.id !== id) return f;
-          // Nếu đang sửa file phổ quát ở chế độ Tiếng Việt -> quy đổi ngược 1-1 về mã gốc để lưu
           if (f.origin === 'universal' && f.universalLang && codeViewMode === 'vi') {
             const restored = chuyenVeMaGoc(value, f.universalLang).code;
             return { ...f, content: restored, updatedAt: Date.now() };
@@ -297,16 +461,12 @@ export default function App() {
       if (!activeFile) return;
       setHasRunOnce(false);
       setSrcDoc('');
+      setHoveredLine(null);
       setFiles((prev) =>
         prev.map((f) =>
           f.id === activeFile.id ? { ...f, targetLang: lang, updatedAt: Date.now() } : f
         )
       );
-      if (lang === 'html') {
-        setRightTab('preview');
-      } else {
-        setRightTab('code');
-      }
       const label =
         lang === 'html'
           ? 'HTML/JS'
@@ -319,7 +479,10 @@ export default function App() {
                 : lang === 'cpp'
                   ? 'C++'
                   : 'C';
-      themLog('system', `Đã chuyển đầu ra của ${activeFile.name} sang ${label}. Xem mã tương ứng ở tab Mã đích.`);
+      themLog(
+        'system',
+        `Đã chuyển đầu ra của ${activeFile.name} sang ${label}. Xem mã tương ứng ở tab phụ Mã đích.`
+      );
     },
     [activeFile, themLog]
   );
@@ -361,9 +524,9 @@ export default function App() {
         setOpenIds((prev) => [...prev, newFile.id]);
         setActiveId(newFile.id);
         setCodeViewMode('vi');
-        setRightTab('code');
+        setEditorSubTab('edit');
         setMobileView('editor');
-        themLog('system', `Đã tạo tệp phổ quát ${finalName} (tự bật chế độ Tiếng Việt ↔ Mã gốc).`);
+        themLog('system', `Đã tạo tệp phổ quát ${finalName} (bảo toàn 1-1 Tiếng Việt ↔ Mã gốc).`);
         return;
       }
 
@@ -388,6 +551,7 @@ export default function App() {
       setFiles((prev) => [...prev, newFile]);
       setOpenIds((prev) => [...prev, newFile.id]);
       setActiveId(newFile.id);
+      setEditorSubTab('edit');
       setMobileView('editor');
       themLog('system', `Đã tạo tệp ${newFile.folder ? `${newFile.folder}/` : ''}${newFile.name}`);
     },
@@ -448,7 +612,7 @@ export default function App() {
       setOpenIds((prev) => [...prev, imported[0].id]);
       setActiveId(imported[0].id);
       setCodeViewMode('vi');
-      setRightTab('code');
+      setEditorSubTab('edit');
       setMobileView('editor');
       themLog('system', summary);
     },
@@ -465,9 +629,12 @@ export default function App() {
         setActiveId(rustFile.id);
         setOpenIds((prev) => (prev.includes(rustFile.id) ? prev : [...prev, rustFile.id]));
         setCodeViewMode('vi');
-        setRightTab('code');
+        setEditorSubTab('edit');
       }
-      themLog('info', 'Bộ mẫu đa ngôn ngữ (Rust, C, C++, TypeScript) đã có sẵn trong thư mục da_ngon_ngu.');
+      themLog(
+        'info',
+        'Bộ mẫu đa ngôn ngữ (Rust, C, C++, TypeScript) đã có sẵn trong thư mục da_ngon_ngu.'
+      );
       return;
     }
     handleImportUniversalFiles(
@@ -510,7 +677,6 @@ export default function App() {
           return;
         }
 
-        // Tự bật chế độ song ánh phổ quát cho mọi file không có đuôi .vn
         const normalized = result.files.map((f) => {
           if (f.name.toLowerCase().endsWith('.vn')) return { ...f, origin: 'vn' as const };
           const universalLang = nhanDienNgonNguTuTenFile(f.name);
@@ -526,12 +692,10 @@ export default function App() {
         setFiles((prev) => [...prev, ...normalized]);
         setOpenIds((prev) => [...prev, normalized[0].id]);
         setActiveId(normalized[0].id);
+        setEditorSubTab('edit');
         setMobileView('editor');
         if (normalized[0].origin === 'universal') {
           setCodeViewMode('vi');
-          setRightTab('code');
-        } else if (normalized[0].targetLang === 'html') {
-          setRightTab('preview');
         }
 
         const extras: string[] = [];
@@ -551,18 +715,29 @@ export default function App() {
     if (!activeFile) return;
     if (isUniversalFile) {
       setCodeViewMode('vi');
-      themLog('system', `Đã chuyển góc nhìn ${activeFile.name} sang tiếng Việt có dấu (mã gốc vẫn giữ nguyên 100%).`);
+      themLog(
+        'system',
+        `Đã chuyển góc nhìn ${activeFile.name} sang tiếng Việt có dấu (mã gốc vẫn giữ nguyên 100%).`
+      );
       return;
     }
     const res = chuyenHtmlCssThongMinh(activeFile.content, activeFile.name, 'to-vi');
     if (res.replacedCount === 0 || res.code === activeFile.content) {
-      themLog('info', `Không tìm thấy thẻ hoặc thuộc tính HTML/CSS tiếng Anh nào cần đổi trong ${activeFile.name}.`);
+      themLog(
+        'info',
+        `Không tìm thấy thẻ hoặc thuộc tính HTML/CSS tiếng Anh nào cần đổi trong ${activeFile.name}.`
+      );
       return;
     }
     setFiles((prev) =>
-      prev.map((f) => (f.id === activeFile.id ? { ...f, content: res.code, updatedAt: Date.now() } : f))
+      prev.map((f) =>
+        f.id === activeFile.id ? { ...f, content: res.code, updatedAt: Date.now() } : f
+      )
     );
-    themLog('system', `Đã đổi ${res.replacedCount} thẻ/thuộc tính HTML & CSS trong ${activeFile.name} sang tiếng Việt có dấu.`);
+    themLog(
+      'system',
+      `Đã đổi ${res.replacedCount} thẻ/thuộc tính HTML & CSS trong ${activeFile.name} sang tiếng Việt có dấu.`
+    );
   }, [activeFile, isUniversalFile, themLog]);
 
   const handleConvertWebToOrig = useCallback(() => {
@@ -578,9 +753,14 @@ export default function App() {
       return;
     }
     setFiles((prev) =>
-      prev.map((f) => (f.id === activeFile.id ? { ...f, content: res.code, updatedAt: Date.now() } : f))
+      prev.map((f) =>
+        f.id === activeFile.id ? { ...f, content: res.code, updatedAt: Date.now() } : f
+      )
     );
-    themLog('system', `Đã chuyển ${res.replacedCount} thẻ/thuộc tính trong ${activeFile.name} về HTML/CSS chuẩn.`);
+    themLog(
+      'system',
+      `Đã chuyển ${res.replacedCount} thẻ/thuộc tính trong ${activeFile.name} về HTML/CSS chuẩn.`
+    );
   }, [activeFile, isUniversalFile, themLog]);
 
   const handleRun = useCallback(async () => {
@@ -589,13 +769,16 @@ export default function App() {
       return;
     }
 
-    setTerminalOpen(true);
+    // Lưu ý theo lựa chọn đã chốt:
+    // - Ở chế độ HTML/JS: KHÔNG tự bung Terminal đang thu gọn, chỉ nháy badge để người dùng tự mở.
+    // - Ở chế độ CLI: tự mở Terminal nếu đang thu gọn để xem ngay output/traceback.
+    if (!isWebMode && window.innerWidth >= 1024 && cliTerminalState === 'collapsed') {
+      setCliTerminalState('open');
+    }
 
-    // Tệp phổ quát: luôn thực thi mã gốc (activeFile.content đã được đồng bộ 2 chiều)
     if (isUniversalFile && activeFile.universalLang) {
       const profile = layProfileNgonNgu(activeFile.universalLang);
       if (profile.runtime === 'external') {
-        setRightTab('preview');
         if (window.innerWidth < 1024) setMobileView('preview');
         const cmd = profile.runCommandHint?.replace('{file}', activeFile.name) ?? '';
         themLog(
@@ -606,21 +789,19 @@ export default function App() {
       }
     }
 
-    // Đích Rust / C / C++ trên tệp .vn: hiển thị lệnh biên dịch sạch & không giả vờ chạy native
     if (!isUniversalFile && (targetLang === 'rust' || targetLang === 'c' || targetLang === 'cpp')) {
       const profile = layProfileNgonNgu(targetLang);
       const base = activeFile.name.replace(/(\.(py|html|rs|cpp|c))?\.vn$/i, '') || 'chuong_trinh';
       const outName = `${base}.${targetLang === 'rust' ? 'rs' : targetLang === 'cpp' ? 'cpp' : 'c'}`;
       const rawCmd = profile.runCommandHint?.replace('{file}', outName) ?? '';
       const cleanCmd = rawCmd.replace(/\s*\([^)]+\)\s*$/, '').trim();
-      setRightTab('preview');
       if (window.innerWidth < 1024) setMobileView('preview');
       if (transpiled.warnings.length > 0) {
         themLog('warn', transpiled.warnings[0]);
       }
       themLog(
         'info',
-        `[${profile.label}] Đã sinh mã ${profile.label} từ tiếng Việt. Trình duyệt không có trình biên dịch ${profile.shortLabel} cục bộ — chạy bằng lệnh: ${cleanCmd}`
+        `[${profile.label}] Đã sinh mã ${profile.label} từ tiếng Việt. Chạy bằng lệnh: ${cleanCmd}`
       );
       return;
     }
@@ -631,7 +812,7 @@ export default function App() {
     runLogCountRef.current = 0;
     runLogCappedRef.current = false;
 
-    // Luôn tính mới từ nội dung hiện tại để bấm Ctrl+Enter ngay sau khi gõ không chạy mã cũ
+    // Luôn tính mã mới trực tiếp từ nội dung hiện tại để Ctrl+Enter ngay sau khi gõ không chạy mã cũ
     const freshTranspiled = isUniversalFile
       ? null
       : transpileVietnamese(activeFile.content, targetLang, identifierMode);
@@ -639,7 +820,9 @@ export default function App() {
     const runWarnings = isUniversalFile ? [] : freshTranspiled!.warnings;
     const runLabel = isUniversalFile
       ? `Chạy mã gốc ${activeFile.name}`
-      : `Chạy ${activeFile.name} (${targetLang === 'python' ? 'Python' : targetLang === 'html' ? 'HTML/JS' : 'JavaScript'})`;
+      : `Chạy ${activeFile.name} (${
+          targetLang === 'python' ? 'Python' : targetLang === 'html' ? 'HTML/JS' : 'JavaScript'
+        })`;
 
     themLog('system', `▶ ${runLabel}`);
     if (runWarnings.length > 0) {
@@ -677,11 +860,28 @@ export default function App() {
     }
 
     if (targetLang === 'html') {
-      const bundled = ghepTepWebCucBo(codeToRun, activeFile, files, identifierMode);
+      // Chuyển LineMapEntry[] sang mảng ánh xạ dòng targetLine -> sourceLine (1-based)
+      const lineMapArr = freshTranspiled?.lineMap?.length
+        ? (() => {
+            const arr: number[] = [];
+            for (const entry of freshTranspiled.lineMap) {
+              if (entry.targetLine >= 1 && entry.sourceLine >= 1) {
+                arr[entry.targetLine - 1] = entry.sourceLine;
+              }
+            }
+            return arr;
+          })()
+        : undefined;
+      // Gắn data-vc-line TRƯỚC khi ghép tệp cục bộ để số dòng HTML gốc không bị lệch
+      const tagged = ganThuocTinhDongHtml(codeToRun, lineMapArr);
+      const bundled = ghepTepWebCucBo(tagged.html, activeFile, files, identifierMode);
       const totalInlined = bundled.inlinedCss.length + bundled.inlinedJs.length;
       if (totalInlined > 0) {
         const parts = [...bundled.inlinedCss, ...bundled.inlinedJs];
-        themLog('system', `Đã tự ghép ${totalInlined} tệp cục bộ vào bản xem trước: ${parts.join(', ')}`);
+        themLog(
+          'system',
+          `Đã tự ghép ${totalInlined} tệp cục bộ vào bản xem trước: ${parts.join(', ')}`
+        );
       }
       if (bundled.missingRefs.length > 0) {
         themLog(
@@ -689,23 +889,25 @@ export default function App() {
           `Không tìm thấy tệp tham chiếu trong dự án: ${bundled.missingRefs.join(', ')}`
         );
       }
-      setSrcDoc(taoSrcDocHtml(bundled.html, runId));
+      setHoveredLine(null);
+      setSrcDoc(taoSrcDocHtml(bundled.html, runId, { inspectHover: inspectHoverRef.current }));
       setIframeKey((k) => k + 1);
-      setRightTab('preview');
       if (window.innerWidth < 1024) setMobileView('preview');
       return;
     }
 
-    // JavaScript
+    // JavaScript thuần (chạy sandbox ẩn để stream console.log/error vào Terminal song song)
     setSrcDoc(taoSrcDocJavaScript(codeToRun, runId));
     setIframeKey((k) => k + 1);
+    if (window.innerWidth < 1024) setMobileView('terminal');
   }, [
     activeFile,
+    cliTerminalState,
     files,
     identifierMode,
     isUniversalFile,
+    isWebMode,
     targetLang,
-    transpiled.code,
     transpiled.warnings,
     themLog,
   ]);
@@ -717,6 +919,7 @@ export default function App() {
     runLogCappedRef.current = false;
     setIsRunningPython(false);
     setHasRunOnce(false);
+    setHoveredLine(null);
     setSrcDoc('');
     setIframeKey((k) => k + 1);
     themLog(
@@ -727,29 +930,61 @@ export default function App() {
     );
   }, [isRunningPython, themLog]);
 
-  // Phím tắt toàn cục Ctrl+Enter / F5
+  const openGlobalSearch = useCallback(() => {
+    setSearchFocusTrigger((n) => n + 1);
+    if (window.innerWidth >= 1024) {
+      setSidebarTab('search');
+      setSidebarOpen(true);
+    } else {
+      setMobileView('search');
+    }
+  }, []);
+
+  const handleRailSelect = useCallback(
+    (tab: SidebarTab) => {
+      if (sidebarOpen && sidebarTab === tab) {
+        setSidebarOpen(false);
+        return;
+      }
+      setSidebarTab(tab);
+      setSidebarOpen(true);
+      if (tab === 'search') {
+        setSearchFocusTrigger((n) => n + 1);
+      }
+    },
+    [sidebarOpen, sidebarTab]
+  );
+
+  // Phím tắt toàn cục: Ctrl+Enter / F5 / Ctrl+P / Ctrl+Shift+F
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key === 'Enter') {
         e.preventDefault();
         handleRun();
       } else if (e.key === 'F5') {
         e.preventDefault();
         handleRun();
+      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setQuickOpenOpen(true);
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        openGlobalSearch();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleRun]);
+  }, [handleRun, openGlobalSearch]);
 
-  // Kéo thay đổi độ rộng sidebar trái (Pointer Events hỗ trợ cả chuột và cảm ứng)
+  // Kéo thay đổi độ rộng sidebar trái (Pointer Events)
   const startResizeSidebar = (e: React.PointerEvent) => {
     e.preventDefault();
     const startX = e.clientX;
-    const startWidth = sidebarWidth;
+    const startWidth = layoutSizes.sidebarWidth;
     const onMove = (ev: PointerEvent) => {
-      const next = Math.min(420, Math.max(190, startWidth + (ev.clientX - startX)));
-      setSidebarWidth(next);
+      const next = Math.min(440, Math.max(200, startWidth + (ev.clientX - startX)));
+      setLayoutSizes((prev) => ({ ...prev, sidebarWidth: next }));
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
@@ -761,20 +996,24 @@ export default function App() {
     window.addEventListener('pointercancel', onUp);
   };
 
-  // Kéo thay đổi tỉ lệ giữa Editor và Right Pane
+  // Kéo thay đổi tỉ lệ trái-phải (hỗ trợ lưu riêng cho chế độ Web và CLI)
   const startResizeRightPane = (e: React.PointerEvent) => {
     e.preventDefault();
     const row = mainRowRef.current;
     if (!row) return;
     const startX = e.clientX;
     const rect = row.getBoundingClientRect();
-    const available = rect.width - (sidebarOpen ? sidebarWidth : 0);
-    const startRatio = rightPaneRatio;
+    const railAndDrawer = 44 + (sidebarOpen ? layoutSizes.sidebarWidth : 0);
+    const available = rect.width - railAndDrawer;
+    const startRatio = isWebMode ? layoutSizes.webRightRatio : layoutSizes.cliRightRatio;
     const onMove = (ev: PointerEvent) => {
       if (available <= 300) return;
       const delta = (startX - ev.clientX) / available;
-      const next = Math.min(0.65, Math.max(0.25, startRatio + delta));
-      setRightPaneRatio(next);
+      const minR = isWebMode ? 0.25 : 0.28;
+      const next = Math.min(0.7, Math.max(minR, startRatio + delta));
+      setLayoutSizes((prev) =>
+        isWebMode ? { ...prev, webRightRatio: next } : { ...prev, cliRightRatio: next }
+      );
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
@@ -786,17 +1025,17 @@ export default function App() {
     window.addEventListener('pointercancel', onUp);
   };
 
-  // Kéo thay đổi chiều cao Terminal
+  // Kéo thay đổi chiều cao Terminal (chế độ Web)
   const startResizeTerminal = (e: React.PointerEvent) => {
     e.preventDefault();
     const ws = workspaceRef.current;
     if (!ws) return;
     const startY = e.clientY;
-    const startHeight = terminalHeight;
-    const maxH = Math.max(200, ws.getBoundingClientRect().height * 0.6);
+    const startHeight = layoutSizes.terminalHeight;
+    const maxH = Math.max(220, ws.getBoundingClientRect().height * 0.65);
     const onMove = (ev: PointerEvent) => {
-      const next = Math.min(maxH, Math.max(100, startHeight + (startY - ev.clientY)));
-      setTerminalHeight(next);
+      const next = Math.min(maxH, Math.max(110, startHeight + (startY - ev.clientY)));
+      setLayoutSizes((prev) => ({ ...prev, terminalHeight: next }));
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
@@ -808,126 +1047,188 @@ export default function App() {
     window.addEventListener('pointercancel', onUp);
   };
 
+  const activeRightRatio = isWebMode ? layoutSizes.webRightRatio : layoutSizes.cliRightRatio;
+  const badgeText = chuoiNhanBadge(unreadBadge);
+
+  const sidebarTitle =
+    sidebarTab === 'explorer' ? 'Tệp dự án' : sidebarTab === 'search' ? 'Tìm toàn dự án' : 'Từ điển';
+
+  const cliBanner =
+    !isWebMode && (targetLang === 'python' || isExternalRuntime) ? (
+      <CliRuntimeBanner
+        targetLang={targetLang}
+        isUniversalFile={isUniversalFile}
+        universalLang={activeFile?.universalLang}
+        activeFileName={activeFile?.name ?? ''}
+        pyodideReady={pyodideReady}
+        isRunningPython={isRunningPython}
+        onOpenCodeTab={() => setEditorSubTab('code')}
+      />
+    ) : null;
+
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#14151a] text-gray-100 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      {/* TẦNG 1: Logo + Ngôn ngữ đích + Chạy/Dừng + Menu ⋯ */}
       <TopBar
         isUniversalFile={isUniversalFile}
         universalLang={activeFile?.universalLang}
-        codeViewMode={codeViewMode}
         targetLang={targetLang}
-        identifierMode={identifierMode}
-        sidebarOpen={sidebarOpen}
-        terminalOpen={terminalOpen}
         isRunningPython={isRunningPython}
         isRunning={isRunning}
+        storageInfo={storageInfo}
         onTargetLangChange={handleTargetLangChange}
-        onIdentifierModeChange={setIdentifierMode}
-        onCodeViewModeChange={setCodeViewMode}
-        onToggleSidebar={() => setSidebarOpen((v) => !v)}
-        onToggleTerminal={() => setTerminalOpen((v) => !v)}
         onRun={handleRun}
         onStop={handleStop}
         onExportZip={handleExportZip}
+        onOpenQuickOpen={() => setQuickOpenOpen(true)}
+        onOpenGlobalSearch={openGlobalSearch}
+        onOpenGitHub={() => setGithubModalOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
       />
 
-      {/* Thanh chuyển khung trên mobile / tablet (< 1024px) */}
+      {/* TẦNG 2: Thanh tab tệp + Cụm chuyển đổi chế độ tiếng Việt gom gần nhau */}
+      <FileTabBar
+        files={files}
+        openFileIds={openIds}
+        activeFile={activeFile}
+        isUniversalFile={isUniversalFile}
+        codeViewMode={codeViewMode}
+        identifierMode={identifierMode}
+        onSelectFile={handleSelectFile}
+        onCloseTab={handleCloseTab}
+        onIdentifierModeChange={setIdentifierMode}
+        onCodeViewModeChange={setCodeViewMode}
+        onConvertWebVi={handleConvertWebToVi}
+        onConvertWebOrig={handleConvertWebToOrig}
+      />
+
+      {/* Thanh chuyển khung trên Mobile / Tablet (< 1024px) */}
       <nav
         aria-label="Chuyển đổi khung làm việc trên di động"
-        className="flex h-10 shrink-0 items-center border-b border-[#2a2e39] bg-[#1a1c23] px-1 lg:hidden"
+        className="flex h-10 shrink-0 items-center justify-between border-b border-[#2a2e39] bg-[#1a1c23] px-1 lg:hidden"
       >
-        {(
-          [
-            { id: 'files', label: 'Tệp', icon: FolderOpen },
-            { id: 'editor', label: 'Soạn', icon: Code2 },
-            { id: 'preview', label: 'Xem', icon: Eye },
-            { id: 'dictionary', label: 'Từ điển', icon: BookOpen },
-          ] as const
-        ).map((item) => {
-          const Icon = item.icon;
-          const active = mobileView === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setMobileView(item.id)}
-              className={`flex flex-1 h-full items-center justify-center gap-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                active
-                  ? 'border-b-2 border-b-blue-500 text-blue-300'
-                  : 'text-gray-400 hover:text-gray-200'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setTerminalOpen((v) => !v)}
-          aria-label={terminalOpen ? 'Ẩn Terminal' : 'Mở Terminal'}
-          className={`flex h-full items-center justify-center px-2.5 text-xs font-medium ${
-            terminalOpen ? 'text-emerald-400' : 'text-gray-400'
-          }`}
-        >
-          <TerminalSquare className="h-4 w-4" aria-hidden="true" />
-        </button>
+        {/* Nhóm biểu tượng phụ: Tệp / Tìm / Từ điển */}
+        <div className="flex shrink-0 items-center gap-0.5 pr-1 border-r border-[#2a2e39]">
+          {(
+            [
+              { id: 'files', label: 'Tệp', icon: FolderOpen },
+              { id: 'search', label: 'Tìm kiếm', icon: Search },
+              { id: 'dictionary', label: 'Từ điển', icon: BookOpen },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = mobileView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setMobileView(item.id);
+                  if (item.id === 'search') setSearchFocusTrigger((n) => n + 1);
+                }}
+                aria-label={item.label}
+                aria-pressed={active}
+                className={`flex h-8 w-8 items-center justify-center rounded transition-colors ${
+                  active ? 'bg-[#2a3142] text-blue-300' : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 4 tab chính trên mobile: Soạn / Xem / Mã đích / Terminal (+ badge) */}
+        <div className="flex min-w-0 flex-1 items-center">
+          {(
+            [
+              { id: 'editor', label: 'Soạn', icon: Code2 },
+              { id: 'preview', label: 'Xem', icon: Eye },
+              { id: 'code', label: 'Mã đích', icon: Code },
+              { id: 'terminal', label: 'Terminal', icon: TerminalSquare },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = mobileView === tab.id;
+            const showBadge = tab.id === 'terminal' && unreadBadge.total > 0 && !active;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setMobileView(tab.id)}
+                className={`relative flex h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap px-1 text-[11px] font-medium transition-colors ${
+                  active
+                    ? 'border-b-2 border-b-blue-500 text-blue-300'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{tab.label}</span>
+                {showBadge && (
+                  <span
+                    key={badgePulseKey}
+                    data-testid="mobile-terminal-badge"
+                    className={`ml-0.5 rounded px-1 text-[9px] font-bold leading-4 tabular-nums vc-badge-pulse ${
+                      unreadBadge.errors > 0
+                        ? 'bg-rose-600/80 text-white'
+                        : 'bg-sky-600/80 text-white'
+                    }`}
+                  >
+                    {unreadBadge.errors > 0 ? unreadBadge.errors : unreadBadge.total}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
-      {/* Khu vực làm việc chính */}
+      {/* Vùng làm việc chính */}
       <div ref={workspaceRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div ref={mainRowRef} className="flex min-h-0 flex-1 overflow-hidden">
-          {/* Cột trái: Explorer / Từ điển */}
+        <div
+          ref={mainRowRef}
+          className={`flex min-h-0 flex-1 overflow-hidden ${
+            isWebMode && webTerminalState === 'maximized' ? 'lg:hidden' : ''
+          }`}
+        >
+          {/* Thanh icon hẹp bên trái (Desktop >= 1024px) */}
+          <ActivityRail
+            activeTab={sidebarTab}
+            isOpen={sidebarOpen}
+            onSelectTab={handleRailSelect}
+            onOpenQuickOpen={() => setQuickOpenOpen(true)}
+          />
+
+          {/* Ngăn bên trái bung ra (Desktop khi bấm icon / Mobile khi chọn Tệp, Tìm, Từ điển) */}
           <aside
-            aria-label="Thanh bên dự án và từ điển"
+            aria-label="Thanh bên dự án, tìm kiếm và từ điển"
+            data-testid="sidebar-panel"
             className={`${
-              mobileView === 'files' || mobileView === 'dictionary'
+              mobileView === 'files' || mobileView === 'search' || mobileView === 'dictionary'
                 ? 'flex w-full lg:w-auto'
                 : 'hidden'
-            } ${
-              sidebarOpen ? 'lg:flex' : 'lg:hidden'
-            } min-h-0 shrink-0 flex-col border-r border-[#2a2e39] bg-[#1a1c23]`}
-            data-testid="sidebar-panel"
+            } ${sidebarOpen ? 'lg:flex' : 'lg:hidden'} min-h-0 shrink-0 flex-col border-r border-[#2a2e39] bg-[#1a1c23]`}
           >
+            {/* Desktop drawer */}
             <div
-              className="hidden h-full w-full flex-col lg:flex"
-              style={{ width: `${sidebarWidth}px` }}
+              className="hidden h-full flex-col lg:flex"
+              style={{ width: `${layoutSizes.sidebarWidth}px` }}
             >
-              <div
-                role="tablist"
-                aria-label="Chuyển tab thanh bên"
-                className="flex h-9 shrink-0 items-center border-b border-[#2a2e39]"
-              >
+              <div className="flex h-8 shrink-0 items-center justify-between border-b border-[#262a35] px-2.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-300">
+                  {sidebarTitle}
+                </span>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={sidebarTab === 'explorer'}
-                  onClick={() => setSidebarTab('explorer')}
-                  className={`flex h-full flex-1 items-center justify-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                    sidebarTab === 'explorer'
-                      ? 'border-b-2 border-b-blue-500 text-gray-100'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
+                  onClick={() => setSidebarOpen(false)}
+                  aria-label="Thu gọn ngăn trái"
+                  className="rounded p-1 text-gray-400 hover:bg-[#262a35] hover:text-gray-100"
                 >
-                  <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Explorer</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={sidebarTab === 'dictionary'}
-                  onClick={() => setSidebarTab('dictionary')}
-                  className={`flex h-full flex-1 items-center justify-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                    sidebarTab === 'dictionary'
-                      ? 'border-b-2 border-b-blue-500 text-gray-100'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
-                >
-                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Từ điển</span>
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
               <div className="min-h-0 flex-1">
-                {sidebarTab === 'explorer' ? (
+                {sidebarTab === 'explorer' && (
                   <ExplorerPanel
                     files={files}
                     activeFileId={activeId}
@@ -940,12 +1241,22 @@ export default function App() {
                     onOpenGitHub={() => setGithubModalOpen(true)}
                     onIdentifierModeChange={setIdentifierMode}
                   />
-                ) : (
+                )}
+                {sidebarTab === 'search' && (
+                  <GlobalSearchPanel
+                    files={files}
+                    getDisplayContent={getSearchContent}
+                    focusTrigger={searchFocusTrigger}
+                    onJumpToResult={handleJumpToSearchResult}
+                  />
+                )}
+                {sidebarTab === 'dictionary' && (
                   <TuDienPanel
                     targetLang={targetLang}
                     universalLang={activeFile?.universalLang}
                     onInsertKeyword={(kw) => {
                       editorRef.current?.insertText(kw);
+                      setEditorSubTab('edit');
                       setMobileView('editor');
                     }}
                   />
@@ -953,7 +1264,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Bản mobile của cột trái */}
+            {/* Mobile drawer */}
             <div className="flex h-full w-full flex-col lg:hidden">
               {mobileView === 'dictionary' ? (
                 <TuDienPanel
@@ -963,6 +1274,13 @@ export default function App() {
                     editorRef.current?.insertText(kw);
                     setMobileView('editor');
                   }}
+                />
+              ) : mobileView === 'search' ? (
+                <GlobalSearchPanel
+                  files={files}
+                  getDisplayContent={getSearchContent}
+                  focusTrigger={searchFocusTrigger}
+                  onJumpToResult={handleJumpToSearchResult}
                 />
               ) : (
                 <ExplorerPanel
@@ -988,123 +1306,367 @@ export default function App() {
               tabIndex={0}
               aria-orientation="vertical"
               aria-label="Kéo thay đổi độ rộng thanh bên"
-              aria-valuemin={190}
-              aria-valuemax={420}
-              aria-valuenow={Math.round(sidebarWidth)}
+              aria-valuemin={200}
+              aria-valuemax={440}
+              aria-valuenow={Math.round(layoutSizes.sidebarWidth)}
               onPointerDown={startResizeSidebar}
               onKeyDown={(e) => {
-                if (e.key === 'ArrowLeft') setSidebarWidth((w) => Math.max(190, w - 16));
-                if (e.key === 'ArrowRight') setSidebarWidth((w) => Math.min(420, w + 16));
+                if (e.key === 'ArrowLeft') {
+                  setLayoutSizes((p) => ({ ...p, sidebarWidth: Math.max(200, p.sidebarWidth - 16) }));
+                }
+                if (e.key === 'ArrowRight') {
+                  setLayoutSizes((p) => ({ ...p, sidebarWidth: Math.min(440, p.sidebarWidth + 16) }));
+                }
               }}
               className="hidden w-1 shrink-0 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-blue-500/60 focus-visible:bg-blue-500 lg:block"
             />
           )}
 
-          {/* Cột giữa: Monaco Editor */}
+          {/* Khung Editor (ẩn tạm khi Terminal phóng to trên desktop) */}
           <main
-            className={`${
-              mobileView === 'editor' ? 'flex' : 'hidden'
-            } lg:flex min-h-0 min-w-0 flex-1 flex-col`}
+            className={`${mobileView === 'editor' ? 'flex' : 'hidden'} ${
+              currentTerminalState === 'maximized' ? 'lg:hidden' : 'lg:flex'
+            } min-h-0 min-w-0 flex-1 flex-col`}
           >
             <EditorPane
               ref={editorRef}
-              files={files}
-              openFileIds={openIds}
               activeFile={activeFile}
               displayValue={editorDisplayValue}
               viewMode={codeViewMode}
-              onSelectFile={handleSelectFile}
-              onCloseTab={handleCloseTab}
-              onChangeContent={handleChangeContent}
-              onRunShortcut={handleRun}
-              onConvertWebVi={handleConvertWebToVi}
-              onConvertWebOrig={handleConvertWebToOrig}
-            />
-          </main>
-
-          {/* Thanh kéo Right Pane trên desktop */}
-          <div
-            role="separator"
-            tabIndex={0}
-            aria-orientation="vertical"
-            aria-label="Kéo thay đổi độ rộng khung xem trước"
-            aria-valuemin={25}
-            aria-valuemax={65}
-            aria-valuenow={Math.round(rightPaneRatio * 100)}
-            onPointerDown={startResizeRightPane}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowLeft') setRightPaneRatio((r) => Math.min(0.65, r + 0.03));
-              if (e.key === 'ArrowRight') setRightPaneRatio((r) => Math.max(0.25, r - 0.03));
-            }}
-            className="hidden w-1 shrink-0 cursor-col-resize touch-none bg-[#2a2e39] transition-colors hover:bg-blue-500/60 focus-visible:bg-blue-500 lg:block"
-          />
-
-          {/* Cột phải: Live Preview / Mã đích / Đối chiếu Mã gốc ↔ Tiếng Việt */}
-          <div
-            className={`${
-              mobileView === 'preview' ? 'flex w-full' : 'hidden'
-            } lg:flex lg:w-auto lg:basis-[var(--right-basis)] lg:shrink-0 min-h-0 min-w-0 flex-col`}
-            style={{ ['--right-basis' as string]: `${Math.round(rightPaneRatio * 100)}%` }}
-          >
-            <PreviewPane
-              activeTab={rightTab}
-              onTabChange={setRightTab}
-              targetLang={targetLang}
               identifierMode={identifierMode}
-              isUniversalFile={isUniversalFile}
-              universalLang={activeFile?.universalLang}
-              codeViewMode={codeViewMode}
-              activeFileName={activeFile?.name ?? ''}
+              subTab={editorSubTab}
               transpiled={transpiled}
               companionCode={companionCode}
               companionReplacedCount={universalVi?.replacedCount ?? 0}
-              srcDoc={srcDoc}
-              iframeKey={iframeKey}
-              hasRunOnce={hasRunOnce}
-              isRunningPython={isRunningPython}
-              pyodideReady={pyodideReady}
-              onRun={handleRun}
-              onStop={handleStop}
+              hoveredLine={hoveredLine}
+              onSubTabChange={setEditorSubTab}
+              onChangeContent={handleChangeContent}
+              onRunShortcut={handleRun}
+              onQuickOpenShortcut={() => setQuickOpenOpen(true)}
+              onGlobalSearchShortcut={openGlobalSearch}
             />
-          </div>
-        </div>
+          </main>
 
-        {/* Terminal dưới cùng */}
-        {terminalOpen && (
-          <>
+          {/* Thanh kéo giữa trái và phải trên desktop (ẩn khi Terminal phóng to hoặc CLI đang thu gọn) */}
+          {currentTerminalState !== 'maximized' && (isWebMode || cliTerminalState !== 'collapsed') && (
             <div
               role="separator"
               tabIndex={0}
-              aria-orientation="horizontal"
-              aria-label="Kéo thay đổi chiều cao Terminal"
-              aria-valuemin={100}
-              aria-valuemax={500}
-              aria-valuenow={Math.round(terminalHeight)}
-              onPointerDown={startResizeTerminal}
+              aria-orientation="vertical"
+              aria-label={
+                isWebMode ? 'Kéo thay đổi độ rộng khung xem trước' : 'Kéo thay đổi độ rộng Terminal'
+              }
+              aria-valuemin={isWebMode ? 25 : 28}
+              aria-valuemax={70}
+              aria-valuenow={Math.round(activeRightRatio * 100)}
+              onPointerDown={startResizeRightPane}
               onKeyDown={(e) => {
-                if (e.key === 'ArrowUp') setTerminalHeight((h) => Math.min(500, h + 16));
-                if (e.key === 'ArrowDown') setTerminalHeight((h) => Math.max(100, h - 16));
+                const key = isWebMode ? 'webRightRatio' : 'cliRightRatio';
+                if (e.key === 'ArrowLeft') {
+                  setLayoutSizes((p) => ({ ...p, [key]: Math.min(0.7, p[key] + 0.03) }));
+                }
+                if (e.key === 'ArrowRight') {
+                  setLayoutSizes((p) => ({
+                    ...p,
+                    [key]: Math.max(isWebMode ? 0.25 : 0.28, p[key] - 0.03),
+                  }));
+                }
               }}
-              className="hidden h-1 shrink-0 cursor-row-resize touch-none bg-transparent transition-colors hover:bg-blue-500/60 focus-visible:bg-blue-500 lg:block"
+              className="hidden w-1 shrink-0 cursor-col-resize touch-none bg-[#2a2e39] transition-colors hover:bg-blue-500/60 focus-visible:bg-blue-500 lg:block"
             />
-            <div
-              className="shrink-0 h-[180px] lg:h-[var(--term-h)]"
-              style={{ ['--term-h' as string]: `${terminalHeight}px` }}
+          )}
+
+          {/* CỘT PHẢI:
+              - Web desktop: Live Preview
+              - CLI desktop: Terminal song song (rộng rãi cho traceback/output dài)
+              - Mobile: tab Xem / Mã đích / Terminal */}
+          <div
+            data-testid="right-workspace-pane"
+            className={`${
+              mobileView === 'preview' || mobileView === 'code' || mobileView === 'terminal'
+                ? 'flex w-full'
+                : 'hidden'
+            } ${
+              isWebMode
+                ? webTerminalState === 'maximized'
+                  ? 'lg:hidden'
+                  : 'lg:flex lg:w-auto lg:shrink-0 lg:basis-[var(--right-basis)]'
+                : cliTerminalState === 'maximized'
+                  ? 'lg:flex lg:flex-1 lg:w-full'
+                  : cliTerminalState === 'collapsed'
+                    ? 'lg:hidden'
+                    : 'lg:flex lg:w-auto lg:shrink-0 lg:basis-[var(--right-basis)]'
+            } min-h-0 min-w-0 flex-col`}
+            style={{ ['--right-basis' as string]: `${Math.round(activeRightRatio * 100)}%` }}
+          >
+            {/* Desktop Web: Live Preview (chỉ mount trên desktop) */}
+            {isDesktop && isWebMode && (
+              <div className="flex h-full min-h-0 w-full flex-col">
+                <PreviewPane
+                  mode="preview"
+                  targetLang={targetLang}
+                  identifierMode={identifierMode}
+                  isUniversalFile={isUniversalFile}
+                  universalLang={activeFile?.universalLang}
+                  codeViewMode={codeViewMode}
+                  activeFileName={activeFile?.name ?? ''}
+                  transpiled={transpiled}
+                  companionCode={companionCode}
+                  companionReplacedCount={universalVi?.replacedCount ?? 0}
+                  srcDoc={srcDoc}
+                  iframeKey={iframeKey}
+                  hasRunOnce={hasRunOnce}
+                  isRunningPython={isRunningPython}
+                  pyodideReady={pyodideReady}
+                  inspectHover={inspectHover}
+                  hoveredLine={hoveredLine}
+                  iframeRef={previewIframeRef}
+                  onToggleInspectHover={handleToggleInspectHover}
+                  onRun={handleRun}
+                  onStop={handleStop}
+                  onOpenCodeView={() => setEditorSubTab('code')}
+                />
+              </div>
+            )}
+
+            {/* Desktop CLI: Terminal song song bên phải (chỉ mount trên desktop) */}
+            {isDesktop && !isWebMode && (
+              <div className="flex h-full min-h-0 w-full flex-col">
+                <TerminalPanel
+                  logs={logs}
+                  isRunning={isRunning}
+                  isMaximized={cliTerminalState === 'maximized'}
+                  runtimeBanner={cliBanner}
+                  onStop={handleStop}
+                  onClear={() => setLogs([])}
+                  onJumpToLine={(line) => {
+                    setEditorSubTab('edit');
+                    editorRef.current?.revealLine(line);
+                  }}
+                  onCollapse={() => setCliTerminalState('collapsed')}
+                  onToggleMaximize={() =>
+                    setCliTerminalState((s) => (s === 'maximized' ? 'open' : 'maximized'))
+                  }
+                />
+              </div>
+            )}
+
+            {/* Mobile: Xem / Mã đích / Terminal (chỉ mount dưới 1024px để tránh trùng iframe sandbox) */}
+            {!isDesktop && (
+              <div className="flex h-full min-h-0 w-full flex-col">
+                {mobileView === 'terminal' ? (
+                  <TerminalPanel
+                    logs={logs}
+                    isRunning={isRunning}
+                    runtimeBanner={cliBanner}
+                    onStop={handleStop}
+                    onClear={() => setLogs([])}
+                    onJumpToLine={(line) => {
+                      editorRef.current?.revealLine(line);
+                      setMobileView('editor');
+                    }}
+                  />
+                ) : (
+                  <PreviewPane
+                    mode={mobileView === 'code' ? 'code' : 'preview'}
+                    targetLang={targetLang}
+                    identifierMode={identifierMode}
+                    isUniversalFile={isUniversalFile}
+                    universalLang={activeFile?.universalLang}
+                    codeViewMode={codeViewMode}
+                    activeFileName={activeFile?.name ?? ''}
+                    transpiled={transpiled}
+                    companionCode={companionCode}
+                    companionReplacedCount={universalVi?.replacedCount ?? 0}
+                    srcDoc={srcDoc}
+                    iframeKey={iframeKey}
+                    hasRunOnce={hasRunOnce}
+                    isRunningPython={isRunningPython}
+                    pyodideReady={pyodideReady}
+                    inspectHover={inspectHover}
+                    hoveredLine={hoveredLine}
+                    iframeRef={previewIframeRef}
+                    onToggleInspectHover={handleToggleInspectHover}
+                    onRun={handleRun}
+                    onStop={handleStop}
+                    onOpenCodeView={() => setMobileView('code')}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Thanh dọc mỏng khi người dùng thu gọn Terminal ở chế độ CLI trên desktop */}
+          {isDesktop && !isWebMode && cliTerminalState === 'collapsed' && (
+            <button
+              type="button"
+              onClick={() => setCliTerminalState('open')}
+              aria-label="Mở lại khung Terminal"
+              data-testid="cli-terminal-collapsed-rail"
+              className="flex w-9 shrink-0 flex-col items-center justify-center gap-3 border-l border-[#2a2e39] bg-[#171920] text-gray-400 transition-colors hover:bg-[#222631] hover:text-gray-100"
             >
-              <TerminalPanel
-                logs={logs}
-                isRunning={isRunning}
-                onStop={handleStop}
-                onClear={() => setLogs([])}
-                onJumpToLine={(line) => {
-                  editorRef.current?.revealLine(line);
-                  setMobileView('editor');
-                }}
-              />
-            </div>
-          </>
+              <TerminalSquare className="h-4 w-4" aria-hidden="true" />
+              {unreadBadge.total > 0 && (
+                <span
+                  key={badgePulseKey}
+                  className={`rounded px-1 text-[10px] font-bold tabular-nums vc-badge-pulse ${
+                    unreadBadge.errors > 0
+                      ? 'bg-rose-600/80 text-white'
+                      : 'bg-sky-600/80 text-white'
+                  }`}
+                >
+                  {unreadBadge.errors > 0 ? unreadBadge.errors : unreadBadge.total}
+                </span>
+              )}
+              <span className="text-[11px] font-medium [writing-mode:vertical-rl]">Terminal</span>
+            </button>
+          )}
+        </div>
+
+        {/* Sandbox ẩn dành cho JavaScript thuần trên desktop (chỉ 1 iframe duy nhất) */}
+        {isDesktop && !isWebMode && !isExternalRuntime && targetLang === 'javascript' && hasRunOnce && (
+          <iframe
+            key={iframeKey}
+            title="JavaScript Sandbox VietCode"
+            sandbox="allow-scripts"
+            srcDoc={srcDoc}
+            data-testid="js-hidden-sandbox"
+            className="hidden"
+          />
+        )}
+
+        {/* Chế độ Web (HTML/JS) trên desktop: Terminal mỏng dưới đáy (mặc định thu gọn, KHÔNG tự bung) */}
+        {isWebMode && (
+          <div
+            className={`hidden flex-col lg:flex ${
+              webTerminalState === 'maximized' ? 'min-h-0 flex-1' : 'shrink-0'
+            }`}
+          >
+            {webTerminalState === 'collapsed' ? (
+              <div
+                data-testid="web-terminal-collapsed-bar"
+                className="flex h-8 shrink-0 items-center justify-between border-t border-[#2a2e39] bg-[#171920] px-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => setWebTerminalState('open')}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs text-gray-300 hover:text-white"
+                >
+                  <TerminalSquare className="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
+                  <span className="font-medium">Terminal</span>
+                  <span className="text-[11px] tabular-nums text-gray-500">{logs.length}</span>
+                  {badgeText && (
+                    <span
+                      key={badgePulseKey}
+                      data-testid="web-terminal-badge"
+                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums vc-badge-pulse ${
+                        unreadBadge.errors > 0
+                          ? 'bg-rose-600/25 text-rose-300 border border-rose-500/40'
+                          : unreadBadge.warns > 0
+                            ? 'bg-amber-600/25 text-amber-300 border border-amber-500/40'
+                            : 'bg-sky-600/25 text-sky-300 border border-sky-500/40'
+                      }`}
+                    >
+                      {badgeText}
+                    </span>
+                  )}
+                </button>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setWebTerminalState('open')}
+                    aria-label="Mở rộng Terminal"
+                    title="Mở rộng Terminal"
+                    className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-gray-400 hover:bg-[#262a35] hover:text-gray-100"
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Mở rộng</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWebTerminalState('maximized')}
+                    aria-label="Phóng to Terminal"
+                    title="Phóng to Terminal"
+                    className="rounded p-1 text-gray-400 hover:bg-[#262a35] hover:text-gray-100"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {webTerminalState === 'open' && (
+                  <div
+                    role="separator"
+                    tabIndex={0}
+                    aria-orientation="horizontal"
+                    aria-label="Kéo thay đổi chiều cao Terminal"
+                    aria-valuemin={110}
+                    aria-valuemax={520}
+                    aria-valuenow={Math.round(layoutSizes.terminalHeight)}
+                    onPointerDown={startResizeTerminal}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowUp') {
+                        setLayoutSizes((p) => ({
+                          ...p,
+                          terminalHeight: Math.min(520, p.terminalHeight + 16),
+                        }));
+                      }
+                      if (e.key === 'ArrowDown') {
+                        setLayoutSizes((p) => ({
+                          ...p,
+                          terminalHeight: Math.max(110, p.terminalHeight - 16),
+                        }));
+                      }
+                    }}
+                    className="h-1 shrink-0 cursor-row-resize touch-none bg-[#2a2e39] transition-colors hover:bg-blue-500/60 focus-visible:bg-blue-500"
+                  />
+                )}
+                <div
+                  className={
+                    webTerminalState === 'maximized'
+                      ? 'flex min-h-0 flex-1 flex-col border-t border-[#2a2e39]'
+                      : 'shrink-0 border-t border-[#2a2e39]'
+                  }
+                  style={
+                    webTerminalState === 'maximized'
+                      ? undefined
+                      : { height: `${layoutSizes.terminalHeight}px` }
+                  }
+                >
+                  <TerminalPanel
+                    logs={logs}
+                    isRunning={isRunning}
+                    isMaximized={webTerminalState === 'maximized'}
+                    onStop={handleStop}
+                    onClear={() => setLogs([])}
+                    onJumpToLine={(line) => {
+                      setEditorSubTab('edit');
+                      editorRef.current?.revealLine(line);
+                    }}
+                    onCollapse={() => setWebTerminalState('collapsed')}
+                    onToggleMaximize={() =>
+                      setWebTerminalState((s) => (s === 'maximized' ? 'open' : 'maximized'))
+                    }
+                  />
+                </div>
+              </>
+            )}
+          </div>
         )}
       </div>
+
+      {/* Hộp thoại & thông báo */}
+      <QuickOpenModal
+        open={quickOpenOpen}
+        files={files}
+        activeFileId={activeId}
+        onSelectFile={handleSelectFile}
+        onClose={() => setQuickOpenOpen(false)}
+      />
+
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       <GitHubImportModal
         open={githubModalOpen}

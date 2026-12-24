@@ -6,6 +6,33 @@ export interface RuntimeBridgeMessage {
   vnLine?: number;
 }
 
+export interface HoverLineMessage {
+  source: 'vietcode-sandbox';
+  type: 'VC_HOVER_LINE';
+  runId: string;
+  line: number;
+  tag: string;
+}
+
+export interface ClearHoverMessage {
+  source: 'vietcode-sandbox';
+  type: 'VC_CLEAR_HOVER';
+  runId: string;
+}
+
+export type SandboxIncomingMessage = RuntimeBridgeMessage | HoverLineMessage | ClearHoverMessage;
+
+/**
+ * Script soi phần tử khi di chuột trong Live Preview iframe.
+ * Dùng 1 overlay cố định (pointer-events: none) để không phá layout gốc,
+ * có debounce nhẹ + lọc trùng dòng để không giật khi di chuột nhanh.
+ */
+function taoHoverInspectorScript(runId: string, initialEnabled: boolean): string {
+  const safeRunId = JSON.stringify(runId);
+  const initFlag = initialEnabled ? 'true' : 'false';
+  return `<script>(function(){var RUN_ID=${safeRunId};var enabled=${initFlag};var lastLine=0;var hoverTimer=null;var box=null;var label=null;var currentEl=null;function taoOverlay(){if(box||!document.body)return;box=document.createElement("div");box.setAttribute("data-vc-overlay","1");box.style.cssText="position:fixed;pointer-events:none;z-index:2147483646;display:none;border:1.5px solid #38bdf8;background:rgba(56,189,248,0.12);border-radius:3px;box-sizing:border-box;transition:top 55ms ease,left 55ms ease,width 55ms ease,height 55ms ease;";label=document.createElement("div");label.setAttribute("data-vc-overlay","1");label.style.cssText="position:fixed;pointer-events:none;z-index:2147483647;display:none;background:#0ea5e9;color:#082f49;font:600 10px/14px ui-monospace,Menlo,Consolas,monospace;padding:1px 5px;border-radius:3px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.35);";document.body.appendChild(box);document.body.appendChild(label);}function anOverlay(sendClear){if(hoverTimer){clearTimeout(hoverTimer);hoverTimer=null;}currentEl=null;if(box)box.style.display="none";if(label)label.style.display="none";if(sendClear&&lastLine!==0){lastLine=0;try{parent.postMessage({source:"vietcode-sandbox",type:"VC_CLEAR_HOVER",runId:RUN_ID},"*");}catch(e){}}}function capNhatViTri(el,line){taoOverlay();if(!box||!label||!el)return;var r=el.getBoundingClientRect();if(r.width===0&&r.height===0){anOverlay(true);return;}box.style.display="block";box.style.top=r.top+"px";box.style.left=r.left+"px";box.style.width=r.width+"px";box.style.height=r.height+"px";var tagName=(el.tagName||"").toLowerCase();label.textContent="<"+tagName+"> · d."+line;label.style.display="block";var lt=r.top>=20?r.top-19:r.bottom+3;var ll=Math.max(4,Math.min(window.innerWidth-110,r.left));label.style.top=lt+"px";label.style.left=ll+"px";}document.addEventListener("mouseover",function(ev){if(!enabled)return;var raw=ev.target;if(!raw||!raw.closest)return;if(raw.getAttribute&&raw.getAttribute("data-vc-overlay")==="1")return;var el=raw.closest("[data-vc-line]");if(!el){if(hoverTimer){clearTimeout(hoverTimer);hoverTimer=null;}anOverlay(true);return;}var line=parseInt(el.getAttribute("data-vc-line")||"",10);if(!line||isNaN(line))return;currentEl=el;capNhatViTri(el,line);if(line===lastLine)return;if(hoverTimer)clearTimeout(hoverTimer);hoverTimer=setTimeout(function(){hoverTimer=null;if(!enabled||!currentEl)return;lastLine=line;try{parent.postMessage({source:"vietcode-sandbox",type:"VC_HOVER_LINE",runId:RUN_ID,line:line,tag:(el.tagName||"").toLowerCase()},"*");}catch(e){}},35);},true);document.documentElement.addEventListener("mouseleave",function(){anOverlay(true);});window.addEventListener("scroll",function(){if(!enabled||!currentEl)return;var line=parseInt(currentEl.getAttribute("data-vc-line")||"",10);if(line)capNhatViTri(currentEl,line);},true);window.addEventListener("message",function(ev){if(ev.source!==parent)return;var d=ev.data;if(!d||d.source!=="vietcode-parent"||d.type!=="VC_SET_INSPECT")return;enabled=Boolean(d.enabled);if(!enabled)anOverlay(true);});})();</script>`;
+}
+
 /**
  * Tạo đoạn script cầu nối ghi đè console.log/warn/error và window.onerror,
  * đồng thời tính lại số dòng tương ứng bên mã tiếng Việt (trừ dòng offset của phần wrapper).
@@ -189,24 +216,29 @@ export function taoSrcDocJavaScript(transpiledJs: string, runId: string): string
   return prefixWithFinalOffset + '\n' + scriptBlock;
 }
 
+export interface TaoSrcDocHtmlOptions {
+  inspectHover?: boolean;
+}
+
 /**
- * Tạo srcDoc cho file HTML/JS: chèn bridge script vào đầu <head> hoặc tài liệu
- * và tính toán độ lệch dòng để báo lỗi trong <script> khớp gần sát mã tiếng Việt.
+ * Tạo srcDoc cho file HTML/JS: chèn bridge script (+ script soi hover) vào đầu <head>
+ * trên cùng 1 dòng để giữ NGUYÊN 100% số dòng gốc của HTML.
  */
-export function taoSrcDocHtml(transpiledHtml: string, runId: string): string {
-  // Tìm xem bridge có thêm bao nhiêu dòng so với mã gốc khi chèn vào <head>
+export function taoSrcDocHtml(
+  transpiledHtml: string,
+  runId: string,
+  options: TaoSrcDocHtmlOptions = {}
+): string {
   const bridgeSingleLine = taoBridgeScript(runId, 0).replace(/\n+/g, ' ');
-  // Chèn trên cùng 1 dòng với thẻ <head> để giữ NGUYÊN 100% số dòng gốc của HTML!
+  const hoverScript = taoHoverInspectorScript(runId, options.inspectHover !== false);
+  const injected = `${bridgeSingleLine}${hoverScript}`;
   if (/<head\b[^>]*>/i.test(transpiledHtml)) {
-    return transpiledHtml.replace(/<head\b[^>]*>/i, (match) => `${match}${bridgeSingleLine}`);
+    return transpiledHtml.replace(/<head\b[^>]*>/i, (match) => `${match}${injected}`);
   }
   if (/<html\b[^>]*>/i.test(transpiledHtml)) {
-    return transpiledHtml.replace(
-      /<html\b[^>]*>/i,
-      (match) => `${match}<head>${bridgeSingleLine}</head>`
-    );
+    return transpiledHtml.replace(/<html\b[^>]*>/i, (match) => `${match}<head>${injected}</head>`);
   }
-  return `${bridgeSingleLine}${transpiledHtml}`;
+  return `${injected}${transpiledHtml}`;
 }
 
 /**

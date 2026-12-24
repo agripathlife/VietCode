@@ -1,88 +1,95 @@
-import React, { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
 import type { editor as MonacoEditor } from 'monaco-editor';
-import { FileCode2, FileText, Languages, RotateCcw, X } from 'lucide-react';
-import { khoiTaoMonacoNoiBo } from '../editor/monacoSetup';
+import { AlertTriangle, Check, Code, Code2, Copy } from 'lucide-react';
 import { kiemTraCuPhapTrucTiep } from '../editor/kiemTraCuPhap';
+import { khoiTaoMonacoNoiBo } from '../editor/monacoSetup';
 import { VIETCODE_THEME_ID, VNLANG_ID, VNLANG_PY_ID } from '../editor/vnlangConfig';
-import { coTheChuyenHtmlCss } from '../transpiler/htmlCssTranspiler';
+import type { TranspileResult } from '../transpiler/types';
 import { layProfileNgonNgu } from '../transpiler/universal/universalEngine';
-import type { CodeViewMode, ProjectFile, TargetLang, UniversalLang } from '../types';
+import type { CodeViewMode, IdentifierMode, ProjectFile, TargetLang } from '../types';
 import { MobileSymbolBar } from './MobileSymbolBar';
 import { VietnameseContextMenu, type ContextMenuState } from './VietnameseContextMenu';
+
+export type EditorSubTab = 'edit' | 'code';
 
 export interface EditorPaneHandle {
   insertText: (text: string) => void;
   revealLine: (line: number) => void;
+  focus: () => void;
 }
 
 interface EditorPaneProps {
-  files: ProjectFile[];
-  openFileIds: string[];
   activeFile: ProjectFile | null;
   displayValue: string;
   viewMode: CodeViewMode;
-  onSelectFile: (id: string) => void;
-  onCloseTab: (id: string) => void;
+  identifierMode: IdentifierMode;
+  subTab: EditorSubTab;
+  transpiled: TranspileResult;
+  companionCode: string;
+  companionReplacedCount: number;
+  hoveredLine?: number | null;
+  onSubTabChange: (tab: EditorSubTab) => void;
   onChangeContent: (id: string, value: string) => void;
   onRunShortcut: () => void;
-  onConvertWebVi?: () => void;
-  onConvertWebOrig?: () => void;
+  onQuickOpenShortcut: () => void;
+  onGlobalSearchShortcut: () => void;
 }
 
-function bieuTuongTab(lang: TargetLang, universalLang?: UniversalLang) {
-  if (lang === 'rust' || universalLang === 'rust') {
-    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-orange-300" aria-hidden="true" />;
-  }
-  if (lang === 'c' || lang === 'cpp' || universalLang === 'c' || universalLang === 'cpp') {
-    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />;
-  }
-  if (universalLang === 'typescript') {
-    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />;
-  }
-  if (lang === 'python' || universalLang === 'python') {
-    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />;
-  }
-  if (universalLang === 'css') {
-    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />;
-  }
-  if (lang === 'html' || universalLang === 'html') {
-    return <FileText className="h-3.5 w-3.5 shrink-0 text-orange-400" aria-hidden="true" />;
-  }
-  return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />;
+function monacoLangForTarget(lang: TargetLang): string {
+  if (lang === 'python') return 'python';
+  if (lang === 'html') return 'html';
+  if (lang === 'rust') return 'rust';
+  if (lang === 'c') return 'c';
+  if (lang === 'cpp') return 'cpp';
+  return 'javascript';
 }
 
 /**
- * Cột giữa: Monaco Editor chạy 100% cục bộ với ngôn ngữ tiếng Việt tùy chỉnh (vnlang)
- * kèm thanh tab quản lý các file đang mở.
+ * Vùng Trình soạn thảo Monaco cục bộ kèm tab phụ đối chiếu Mã đích / Mã gốc
+ * giúp cột phải dành trọn cho Live Preview (Web) hoặc Terminal (Python/CLI).
  */
 export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
   (
     {
-      files,
-      openFileIds,
       activeFile,
       displayValue,
       viewMode,
-      onSelectFile,
-      onCloseTab,
+      identifierMode,
+      subTab,
+      transpiled,
+      companionCode,
+      companionReplacedCount,
+      hoveredLine = null,
+      onSubTabChange,
       onChangeContent,
       onRunShortcut,
-      onConvertWebVi,
-      onConvertWebOrig,
+      onQuickOpenShortcut,
+      onGlobalSearchShortcut,
     },
     ref
   ) => {
     const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
     const monacoRef = useRef<typeof import('monaco-editor') | null>(null);
+    const codeEditorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
+    const mainDecorationsRef = useRef<MonacoEditor.IEditorDecorationsCollection | null>(null);
+    const codeDecorationsRef = useRef<MonacoEditor.IEditorDecorationsCollection | null>(null);
+    const pendingLineRef = useRef<number | null>(null);
+    const [codeEditorReady, setCodeEditorReady] = useState(false);
+
     const runShortcutRef = useRef(onRunShortcut);
-    const tabRefs = useRef<Record<string, HTMLDivElement | null>>({});
+    const quickOpenRef = useRef(onQuickOpenShortcut);
+    const globalSearchRef = useRef(onGlobalSearchShortcut);
+
     const [contextMenu, setContextMenu] = useState<ContextMenuState>({ open: false, x: 0, y: 0 });
     const [editorReady, setEditorReady] = useState(false);
+    const [copiedCode, setCopiedCode] = useState(false);
 
     useEffect(() => {
       runShortcutRef.current = onRunShortcut;
-    }, [onRunShortcut]);
+      quickOpenRef.current = onQuickOpenShortcut;
+      globalSearchRef.current = onGlobalSearchShortcut;
+    }, [onRunShortcut, onQuickOpenShortcut, onGlobalSearchShortcut]);
 
     useEffect(() => {
       khoiTaoMonacoNoiBo();
@@ -120,33 +127,108 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
       return () => window.clearTimeout(timer);
     }, [editorReady, activeFile, displayValue, viewMode]);
 
+    // Xử lý nhảy dòng khi chuyển từ tệp khác qua Tìm kiếm toàn dự án
     useEffect(() => {
-      if (!activeFile?.id) return;
-      const el = tabRefs.current[activeFile.id];
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-      }
-    }, [activeFile?.id]);
-
-    const handleCopy = async () => {
+      if (subTab !== 'edit' || !editorReady || pendingLineRef.current === null) return;
+      const line = pendingLineRef.current;
+      pendingLineRef.current = null;
       const editor = editorRef.current;
       if (!editor) return;
-      const model = editor.getModel();
-      const selection = editor.getSelection();
-      const text = selection && !selection.isEmpty() && model
-        ? model.getValueInRange(selection)
-        : displayValue;
+      window.requestAnimationFrame(() => {
+        editor.revealLineInCenter(line);
+        editor.setPosition({ lineNumber: line, column: 1 });
+        editor.focus();
+      });
+    }, [activeFile?.id, subTab, editorReady]);
+
+    // Làm sáng dòng tương ứng khi hover phần tử trong Live Preview (không giật, không cướp focus)
+    useEffect(() => {
+      const monacoApi = monacoRef.current;
+      const applyHighlight = (
+        editor: MonacoEditor.IStandaloneCodeEditor | null,
+        collectionRef: React.MutableRefObject<MonacoEditor.IEditorDecorationsCollection | null>
+      ) => {
+        if (!editor || !monacoApi) return;
+        if (!collectionRef.current) {
+          collectionRef.current = editor.createDecorationsCollection([]);
+        }
+        const model = editor.getModel();
+        if (!model || !hoveredLine || hoveredLine < 1 || hoveredLine > model.getLineCount()) {
+          collectionRef.current.clear();
+          return;
+        }
+        collectionRef.current.set([
+          {
+            range: new monacoApi.Range(hoveredLine, 1, hoveredLine, 1),
+            options: {
+              isWholeLine: true,
+              className: 'vc-hover-line-highlight',
+              linesDecorationsClassName: 'vc-hover-line-glyph',
+            },
+          },
+        ]);
+        editor.revealLineInCenterIfOutsideViewport(hoveredLine, monacoApi.editor.ScrollType.Smooth);
+      };
+
+      if (editorReady) {
+        applyHighlight(editorRef.current, mainDecorationsRef);
+      }
+      if (codeEditorReady && subTab === 'code') {
+        applyHighlight(codeEditorRef.current, codeDecorationsRef);
+      }
+    }, [hoveredLine, editorReady, codeEditorReady, subTab, activeFile?.id]);
+
+    const isUniversal = Boolean(activeFile?.origin === 'universal' && activeFile.universalLang);
+    const targetLang: TargetLang = activeFile?.targetLang ?? 'javascript';
+    const profile = isUniversal && activeFile?.universalLang
+      ? layProfileNgonNgu(activeFile.universalLang)
+      : null;
+
+    const displayedCompanionCode = isUniversal ? companionCode : transpiled.code;
+    const codeTabLabel = isUniversal ? (viewMode === 'vi' ? 'Mã gốc' : 'Tiếng Việt') : 'Mã đích';
+
+    const editorLang = (() => {
+      if (!activeFile) return VNLANG_ID;
+      if (isUniversal && activeFile.universalLang) {
+        if (viewMode === 'goc') return layProfileNgonNgu(activeFile.universalLang).monacoLanguage;
+        return activeFile.universalLang === 'python' ? VNLANG_PY_ID : VNLANG_ID;
+      }
+      return activeFile.targetLang === 'python' ? VNLANG_PY_ID : VNLANG_ID;
+    })();
+
+    const companionMonacoLang = (() => {
+      if (isUniversal && profile) {
+        if (viewMode === 'vi') return profile.monacoLanguage;
+        return profile.id === 'python' ? VNLANG_PY_ID : VNLANG_ID;
+      }
+      return monacoLangForTarget(targetLang);
+    })();
+
+    const handleCopy = async () => {
+      const targetEditor = subTab === 'code' ? codeEditorRef.current : editorRef.current;
+      if (!targetEditor) return;
+      const model = targetEditor.getModel();
+      const selection = targetEditor.getSelection();
+      const fallback = subTab === 'code' ? displayedCompanionCode : displayValue;
+      const text =
+        selection && !selection.isEmpty() && model
+          ? model.getValueInRange(selection)
+          : fallback;
       try {
         await navigator.clipboard.writeText(text);
+        if (subTab === 'code') {
+          setCopiedCode(true);
+          window.setTimeout(() => setCopiedCode(false), 1500);
+        }
       } catch {
-        editor.trigger('vi-menu', 'editor.action.clipboardCopyAction', null);
+        targetEditor.trigger('vi-menu', 'editor.action.clipboardCopyAction', null);
       }
-      editor.focus();
+      targetEditor.focus();
     };
 
     const handleCut = async () => {
       const editor = editorRef.current;
-      if (!editor) return;
+      if (!editor || subTab === 'code') return;
       const model = editor.getModel();
       const selection = editor.getSelection();
       if (selection && !selection.isEmpty() && model) {
@@ -163,7 +245,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
 
     const handlePaste = async () => {
       const editor = editorRef.current;
-      if (!editor) return;
+      if (!editor || subTab === 'code') return;
       try {
         const text = await navigator.clipboard.readText();
         const selection = editor.getSelection();
@@ -177,13 +259,11 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
     };
 
     const handleSelectAll = () => {
-      const editor = editorRef.current;
-      if (!editor) return;
-      const model = editor.getModel();
-      if (model) {
-        editor.setSelection(model.getFullModelRange());
-      }
-      editor.focus();
+      const targetEditor = subTab === 'code' ? codeEditorRef.current : editorRef.current;
+      if (!targetEditor) return;
+      const model = targetEditor.getModel();
+      if (model) targetEditor.setSelection(model.getFullModelRange());
+      targetEditor.focus();
     };
 
     useImperativeHandle(ref, () => ({
@@ -193,130 +273,119 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
         const selection = editor.getSelection();
         if (!selection) return;
         editor.executeEdits('tu-dien', [
-          {
-            range: selection,
-            text,
-            forceMoveMarkers: true,
-          },
+          { range: selection, text, forceMoveMarkers: true },
         ]);
         editor.focus();
       },
       revealLine(line: number) {
         const editor = editorRef.current;
-        if (!editor) return;
-        editor.revealLineInCenter(line);
-        editor.setPosition({ lineNumber: line, column: 1 });
-        editor.focus();
+        if (!editor) {
+          pendingLineRef.current = line;
+          return;
+        }
+        pendingLineRef.current = line;
+        window.requestAnimationFrame(() => {
+          const ed = editorRef.current;
+          if (!ed) return;
+          ed.revealLineInCenter(line);
+          ed.setPosition({ lineNumber: line, column: 1 });
+          ed.focus();
+          pendingLineRef.current = null;
+        });
+      },
+      focus() {
+        editorRef.current?.focus();
       },
     }));
 
-    const openFiles = openFileIds
-      .map((id) => files.find((f) => f.id === id))
-      .filter((f): f is ProjectFile => Boolean(f));
-
     const lineCount = displayValue ? displayValue.split('\n').length : 0;
-    const isUniversal = activeFile?.origin === 'universal' && Boolean(activeFile.universalLang);
-    const editorLang = (() => {
-      if (!activeFile) return VNLANG_ID;
-      if (isUniversal && activeFile.universalLang) {
-        if (viewMode === 'goc') return layProfileNgonNgu(activeFile.universalLang).monacoLanguage;
-        return activeFile.universalLang === 'python' ? VNLANG_PY_ID : VNLANG_ID;
-      }
-      return activeFile.targetLang === 'python' ? VNLANG_PY_ID : VNLANG_ID;
-    })();
-    const footerLangLabel = isUniversal && activeFile?.universalLang
-      ? `${layProfileNgonNgu(activeFile.universalLang).shortLabel} · ${viewMode === 'vi' ? 'Tiếng Việt' : 'Mã gốc'}`
+    const footerLangLabel = isUniversal && profile
+      ? `${profile.shortLabel} · ${viewMode === 'vi' ? 'Tiếng Việt' : 'Mã gốc'}`
       : 'vnlang';
-    const showWebConvertButtons = Boolean(
-      activeFile &&
-        onConvertWebVi &&
-        onConvertWebOrig &&
-        coTheChuyenHtmlCss(activeFile.name, activeFile.content)
-    );
 
     return (
-      <section aria-label="Trình soạn thảo mã tiếng Việt" className="flex h-full min-w-0 flex-col bg-[#14151a]">
-        {/* Thanh tab các file đang mở + nút chuyển nhanh HTML/CSS sang Tiếng Việt */}
-        <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#2a2e39] bg-[#1a1c23]">
-          <div
-            role="tablist"
-            aria-label="Các tệp đang mở"
-            className="flex h-full min-w-0 flex-1 items-center overflow-x-auto"
-          >
-          {openFiles.map((file) => {
-            const isActive = activeFile?.id === file.id;
-            return (
-              <div
-                key={file.id}
-                ref={(node) => {
-                  tabRefs.current[file.id] = node;
-                }}
-                className={`group flex h-full shrink-0 items-center border-r border-[#262a35] transition-colors ${
-                  isActive
-                    ? 'bg-[#14151a] text-gray-100 border-b-2 border-b-blue-500'
-                    : 'bg-[#1a1c23] text-gray-400 hover:bg-[#20232d] hover:text-gray-200'
+      <section
+        aria-label="Trình soạn thảo mã tiếng Việt"
+        className="flex h-full min-h-0 min-w-0 flex-col bg-[#14151a]"
+      >
+        {/* Thanh chuyển tab phụ trên desktop: Soạn thảo | Mã đích */}
+        {activeFile && (
+          <div className="hidden h-8 shrink-0 items-center justify-between gap-2 border-b border-[#262a35] bg-[#16181f] px-2 lg:flex">
+            <div role="tablist" aria-label="Chế độ khung soạn thảo" className="flex h-full items-center gap-1">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={subTab === 'edit'}
+                onClick={() => onSubTabChange('edit')}
+                className={`flex h-full items-center gap-1.5 whitespace-nowrap px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-500 ${
+                  subTab === 'edit'
+                    ? 'border-b-2 border-b-blue-500 text-gray-100'
+                    : 'text-gray-400 hover:text-gray-200'
                 }`}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => onSelectFile(file.id)}
-                  className="flex h-full items-center gap-1.5 pl-3 pr-2 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-blue-500"
-                >
-                  {bieuTuongTab(file.targetLang, file.universalLang)}
-                  <span>{file.name}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCloseTab(file.id);
-                  }}
-                  aria-label={`Đóng ${file.name}`}
-                  className="mr-1.5 rounded p-0.5 text-gray-500 hover:bg-[#2e3342] hover:text-gray-200"
-                >
-                  <X className="h-3 w-3" aria-hidden="true" />
-                </button>
-              </div>
-            );
-          })}
-          </div>
+                <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Soạn thảo</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={subTab === 'code'}
+                onClick={() => onSubTabChange('code')}
+                className={`flex h-full items-center gap-1.5 whitespace-nowrap px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-500 ${
+                  subTab === 'code'
+                    ? 'border-b-2 border-b-emerald-500 text-emerald-200'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                <Code className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{codeTabLabel}</span>
+              </button>
+            </div>
 
-          {showWebConvertButtons && (
-            <div className="flex shrink-0 items-center gap-1 border-l border-[#262a35] px-1.5">
-              {(!isUniversal || viewMode === 'goc') && (
-                <button
-                  type="button"
-                  onClick={onConvertWebVi}
-                  aria-label="Đổi HTML/CSS sang tiếng Việt"
-                  title="Đổi các thẻ và thuộc tính HTML/CSS sang tiếng Việt có dấu"
-                  className="inline-flex h-6 items-center gap-1 rounded bg-blue-600/20 px-2 text-[11px] font-medium text-blue-300 border border-blue-500/30 transition-colors hover:bg-blue-600/30 whitespace-nowrap shrink-0"
-                >
-                  <Languages className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span>Đổi sang TV</span>
-                </button>
-              )}
-              {(!isUniversal || viewMode === 'vi') && (
-                <button
-                  type="button"
-                  onClick={onConvertWebOrig}
-                  aria-label="Chuyển HTML/CSS về mã chuẩn"
-                  title="Chuyển HTML/CSS tiếng Việt về mã chuẩn trình duyệt"
-                  className="inline-flex h-6 items-center gap-1 rounded border border-[#323745] bg-[#242731] px-2 text-[11px] font-medium text-gray-300 transition-colors hover:bg-[#2e3240] hover:text-gray-100 whitespace-nowrap shrink-0"
-                >
-                  <RotateCcw className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span className="hidden sm:inline">Về chuẩn</span>
-                </button>
+            <div className="flex shrink-0 items-center gap-2 text-[11px] text-gray-400">
+              {subTab === 'code' ? (
+                <>
+                  <span className="tabular-nums text-gray-500">
+                    {isUniversal
+                      ? `${companionReplacedCount} từ khóa ánh xạ`
+                      : `${transpiled.replacedKeywords} từ khóa · ${transpiled.normalizedIdentifiers} biến`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-gray-300 transition-colors hover:bg-[#262a35] hover:text-white"
+                  >
+                    {copiedCode ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                        <span className="text-emerald-300">Đã chép</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>Sao chép</span>
+                      </>
+                    )}
+                  </button>
+                </>
+              ) : (
+                <div className="flex items-center gap-2 tabular-nums">
+                  <span className="max-w-[180px] truncate text-gray-500">
+                    {activeFile.folder ? `${activeFile.folder}/${activeFile.name}` : activeFile.name}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{footerLangLabel}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{lineCount} dòng</span>
+                </div>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Vùng Monaco Editor */}
         <div
           className="relative min-h-0 flex-1"
-          data-testid="monaco-editor-container"
           onContextMenu={(e) => {
             if (!activeFile) return;
             e.preventDefault();
@@ -324,59 +393,121 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
           }}
         >
           {activeFile ? (
-            <Editor
-              path={`${activeFile.id}-${isUniversal ? viewMode : 'vn'}`}
-              language={editorLang}
-              theme={VIETCODE_THEME_ID}
-              value={displayValue}
-              onChange={(val) => onChangeContent(activeFile.id, val ?? '')}
-              beforeMount={() => khoiTaoMonacoNoiBo()}
-              onMount={(editor, monaco) => {
-                editorRef.current = editor;
-                monacoRef.current = monaco;
-                setEditorReady(true);
-                editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-                  runShortcutRef.current();
-                });
-                editor.addCommand(monaco.KeyCode.F5, () => {
-                  runShortcutRef.current();
-                });
-              }}
-              loading={
-                <div className="flex h-full items-center justify-center bg-[#14151a] text-xs text-gray-400">
-                  Đang khởi tạo trình soạn thảo...
+            <>
+              <div
+                data-testid="monaco-editor-container"
+                className={`h-full w-full ${subTab === 'edit' ? 'block' : 'hidden'}`}
+              >
+                <Editor
+                  path={`${activeFile.id}-${isUniversal ? viewMode : 'vn'}`}
+                  language={editorLang}
+                  theme={VIETCODE_THEME_ID}
+                  value={displayValue}
+                  onChange={(val) => onChangeContent(activeFile.id, val ?? '')}
+                  beforeMount={() => khoiTaoMonacoNoiBo()}
+                  onMount={(editor, monaco) => {
+                    editorRef.current = editor;
+                    monacoRef.current = monaco;
+                    setEditorReady(true);
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
+                      runShortcutRef.current();
+                    });
+                    editor.addCommand(monaco.KeyCode.F5, () => {
+                      runShortcutRef.current();
+                    });
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyP, () => {
+                      quickOpenRef.current();
+                    });
+                    editor.addCommand(
+                      monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF,
+                      () => {
+                        globalSearchRef.current();
+                      }
+                    );
+                  }}
+                  loading={
+                    <div className="flex h-full items-center justify-center bg-[#14151a] text-xs text-gray-400">
+                      Đang khởi tạo trình soạn thảo...
+                    </div>
+                  }
+                  options={{
+                    contextmenu: false,
+                    fontFamily:
+                      "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                    fontSize: 13.5,
+                    lineHeight: 22,
+                    minimap: { enabled: false },
+                    scrollBeyondLastLine: false,
+                    wordWrap: 'on',
+                    automaticLayout: true,
+                    tabSize: activeFile.targetLang === 'python' ? 4 : 2,
+                    insertSpaces: true,
+                    padding: { top: 12, bottom: 12 },
+                    smoothScrolling: true,
+                    cursorBlinking: 'smooth',
+                    suggestOnTriggerCharacters: true,
+                    quickSuggestions: { other: true, comments: false, strings: false },
+                  }}
+                />
+              </div>
+
+              {subTab === 'code' && (
+                <div data-testid="companion-code-container" className="h-full w-full">
+                  <Editor
+                    path={`companion-${activeFile.id}-${companionMonacoLang}`}
+                    language={companionMonacoLang}
+                    theme={VIETCODE_THEME_ID}
+                    value={displayedCompanionCode}
+                    beforeMount={() => khoiTaoMonacoNoiBo()}
+                    onMount={(editor) => {
+                      codeEditorRef.current = editor;
+                      setCodeEditorReady(true);
+                    }}
+                    options={{
+                      contextmenu: false,
+                      readOnly: true,
+                      domReadOnly: true,
+                      fontFamily:
+                        "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                      fontSize: 13,
+                      lineHeight: 22,
+                      minimap: { enabled: false },
+                      scrollBeyondLastLine: false,
+                      wordWrap: 'on',
+                      automaticLayout: true,
+                      padding: { top: 12, bottom: 12 },
+                    }}
+                  />
                 </div>
-              }
-              options={{
-                contextmenu: false,
-                fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-                fontSize: 13.5,
-                lineHeight: 22,
-                minimap: { enabled: false },
-                scrollBeyondLastLine: false,
-                wordWrap: 'on',
-                automaticLayout: true,
-                tabSize: activeFile.targetLang === 'python' ? 4 : 2,
-                insertSpaces: true,
-                padding: { top: 12, bottom: 12 },
-                smoothScrolling: true,
-                cursorBlinking: 'smooth',
-                suggestOnTriggerCharacters: true,
-                quickSuggestions: { other: true, comments: false, strings: false },
-              }}
-            />
+              )}
+            </>
           ) : (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center text-sm text-gray-400">
               <p>Chưa mở tệp nào.</p>
               <p className="mt-1 text-xs text-gray-500">
-                Chọn một tệp ở cột trái hoặc tạo tệp mới để bắt đầu viết code tiếng Việt.
+                Bấm biểu tượng <strong className="text-gray-300">Tệp</strong> bên trái hoặc nhấn{' '}
+                <kbd className="rounded border border-[#323745] bg-[#1a1c23] px-1 py-0.5 font-mono text-[11px] text-gray-300">
+                  Ctrl+P
+                </kbd>{' '}
+                để mở tệp.
               </p>
             </div>
           )}
         </div>
 
-        {/* Thanh ký hiệu nhanh cho mobile / tablet */}
-        {activeFile && (
+        {/* Cảnh báo chuyển mã trung thực khi đang ở tab Mã đích */}
+        {activeFile && subTab === 'code' && !isUniversal && transpiled.warnings.length > 0 && (
+          <div
+            role="status"
+            className="flex items-start gap-2 border-t border-amber-500/30 bg-amber-950/30 px-3 py-1.5 text-[11px] text-amber-200"
+          >
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+            <span className="leading-snug">{transpiled.warnings[0]}</span>
+          </div>
+        )}
+
+        {/* Thanh ký hiệu nhanh: CHỈ hiện trên màn hình nhỏ (< 768px) */}
+        {activeFile && subTab === 'edit' && (
           <MobileSymbolBar
             onInsert={(text) => {
               const editor = editorRef.current;
@@ -393,23 +524,25 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
           />
         )}
 
-        {/* Dòng thông tin nhẹ của editor */}
+        {/* Dòng thông tin nhẹ dành riêng cho mobile (desktop đã tích hợp gọn lên sub-bar) */}
         {activeFile && (
-          <div className="flex h-7 shrink-0 items-center justify-between border-t border-[#262a35] bg-[#1a1c23] px-3 text-[11px] text-gray-400">
-            <div className="flex items-center gap-2 truncate">
-              <span>{activeFile.folder ? `${activeFile.folder}/${activeFile.name}` : activeFile.name}</span>
+          <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#262a35] bg-[#1a1c23] px-3 text-[11px] text-gray-400 lg:hidden">
+            <div className="flex items-center gap-1.5 truncate">
+              <span>{activeFile.name}</span>
               <span aria-hidden="true">·</span>
               <span>{footerLangLabel}</span>
             </div>
-            <div className="flex items-center gap-2 tabular-nums shrink-0">
+            <div className="flex shrink-0 items-center gap-1.5 tabular-nums">
               <span>{lineCount} dòng</span>
               <span aria-hidden="true">·</span>
-              <span>UTF-8</span>
+              <span>{identifierMode === 'khong_dau' ? 'Không dấu' : 'Unicode'}</span>
             </div>
           </div>
         )}
+
         <VietnameseContextMenu
           menu={contextMenu}
+          readOnly={subTab === 'code'}
           onClose={() => setContextMenu((prev) => ({ ...prev, open: false }))}
           onCut={handleCut}
           onCopy={handleCopy}
@@ -417,7 +550,13 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
           onSelectAll={handleSelectAll}
           onUndo={() => editorRef.current?.trigger('vi-menu', 'undo', null)}
           onRedo={() => editorRef.current?.trigger('vi-menu', 'redo', null)}
-          onFind={() => editorRef.current?.trigger('vi-menu', 'actions.find', null)}
+          onFind={() =>
+            (subTab === 'code' ? codeEditorRef.current : editorRef.current)?.trigger(
+              'vi-menu',
+              'actions.find',
+              null
+            )
+          }
           onRun={onRunShortcut}
         />
       </section>

@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Square, Trash2, Terminal } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Maximize2,
+  Minimize2,
+  Square,
+  Terminal,
+  Trash2,
+} from 'lucide-react';
 import type { LogEntry } from '../types';
 import {
   demLogTheoMuc,
@@ -12,9 +21,13 @@ import {
 interface TerminalPanelProps {
   logs: LogEntry[];
   isRunning?: boolean;
+  isMaximized?: boolean;
+  runtimeBanner?: React.ReactNode;
   onStop?: () => void;
   onClear: () => void;
   onJumpToLine: (line: number) => void;
+  onCollapse?: () => void;
+  onToggleMaximize?: () => void;
 }
 
 const BO_LOC: Array<{ id: LogFilter; label: string }> = [
@@ -26,15 +39,19 @@ const BO_LOC: Array<{ id: LogFilter; label: string }> = [
 ];
 
 /**
- * Khung Terminal / Console dưới cùng hiển thị stdout, warn, error
- * kèm lọc theo mức, nút sao chép và nhảy ngược về số dòng trong Editor.
+ * Khung Terminal / Console hiển thị stdout, warn, error kèm bộ lọc chống tràn,
+ * nút thu gọn / phóng to, sao chép và nhảy ngược về dòng trong Editor.
  */
 export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   logs,
   isRunning = false,
+  isMaximized = false,
+  runtimeBanner,
   onStop,
   onClear,
   onJumpToLine,
+  onCollapse,
+  onToggleMaximize,
 }) => {
   const bottomRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<LogFilter>('all');
@@ -70,14 +87,14 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
     <section
       aria-label="Terminal và Console kết quả"
       data-testid="terminal-panel"
-      className="flex h-full min-h-0 flex-col border-t border-[#2a2e39] bg-[#14151a]"
+      className="flex h-full min-h-0 min-w-0 flex-col bg-[#14151a]"
     >
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#262a35] bg-[#1a1c23] px-2.5 sm:px-3">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#262a35] bg-[#1a1c23] px-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-gray-300">
             <Terminal className="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
             <span className="hidden sm:inline">Terminal</span>
-            <span className="text-[11px] font-normal tabular-nums text-gray-500">
+            <span className="hidden text-[11px] font-normal tabular-nums text-gray-500 sm:inline">
               {visibleLogs.length}
             </span>
           </div>
@@ -85,7 +102,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           <div
             role="tablist"
             aria-label="Lọc mức log Terminal"
-            className="flex min-w-0 items-center gap-1 overflow-x-auto"
+            className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto sm:gap-1"
           >
             {BO_LOC.map((item) => {
               const active = filter === item.id;
@@ -97,7 +114,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(item.id)}
-                  className={`flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors sm:px-2 ${
                     active
                       ? 'bg-[#2a3142] text-gray-100'
                       : 'text-gray-400 hover:bg-[#242731] hover:text-gray-200'
@@ -106,7 +123,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                   <span>{item.label}</span>
                   {count > 0 && item.id !== 'all' && (
                     <span
-                      className={`tabular-nums text-[10px] ${
+                      className={`text-[10px] tabular-nums ${
                         item.id === 'error'
                           ? 'text-rose-400'
                           : item.id === 'warn'
@@ -123,13 +140,13 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex shrink-0 items-center gap-0.5">
           {isRunning && onStop && (
             <button
               type="button"
               onClick={onStop}
               aria-label="Dừng tiến trình đang chạy"
-              className="flex items-center gap-1 rounded border border-rose-500/35 bg-rose-600/20 px-2 py-1 text-[11px] font-medium text-rose-200 transition-colors hover:bg-rose-600/35 whitespace-nowrap shrink-0"
+              className="mr-0.5 flex items-center gap-1 whitespace-nowrap rounded border border-rose-500/35 bg-rose-600/20 px-2 py-1 text-[11px] font-medium text-rose-200 transition-colors hover:bg-rose-600/35"
             >
               <Square className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
               <span className="hidden sm:inline">Dừng</span>
@@ -141,33 +158,59 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
             disabled={visibleLogs.length === 0}
             aria-label="Sao chép log Terminal"
             title="Sao chép toàn bộ dòng log đang hiển thị"
-            className="flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100 disabled:opacity-40 whitespace-nowrap shrink-0"
+            className="flex items-center justify-center rounded p-1.5 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100 disabled:opacity-40"
           >
             {copied ? (
-              <>
-                <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                <span className="hidden sm:inline text-emerald-300">Đã chép</span>
-              </>
+              <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
             ) : (
-              <>
-                <Copy className="h-3 w-3" aria-hidden="true" />
-                <span className="hidden sm:inline">Sao chép</span>
-              </>
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </button>
           <button
             type="button"
             onClick={onClear}
             aria-label="Xóa log Terminal"
-            className="flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100 whitespace-nowrap shrink-0"
+            title="Xóa toàn bộ log"
+            className="flex items-center justify-center rounded p-1.5 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100"
           >
-            <Trash2 className="h-3 w-3" aria-hidden="true" />
-            <span className="hidden sm:inline">Xóa</span>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
+          {onToggleMaximize && (
+            <button
+              type="button"
+              onClick={onToggleMaximize}
+              aria-label={isMaximized ? 'Thu nhỏ Terminal về kích thước cũ' : 'Phóng to Terminal'}
+              title={isMaximized ? 'Thu nhỏ Terminal' : 'Phóng to Terminal'}
+              className="hidden items-center justify-center rounded p-1.5 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100 lg:flex"
+            >
+              {isMaximized ? (
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          )}
+          {onCollapse && (
+            <button
+              type="button"
+              onClick={onCollapse}
+              aria-label="Thu gọn Terminal"
+              title="Thu gọn Terminal"
+              className="hidden items-center justify-center rounded p-1.5 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100 lg:flex"
+            >
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-2 font-mono text-xs leading-5">
+      {runtimeBanner && (
+        <div className="shrink-0 border-b border-[#262a35] bg-[#171920] px-3 py-2">
+          {runtimeBanner}
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto pb-2 font-mono text-xs leading-5">
         {logs.length === 0 ? (
           <div className="px-3 py-3 text-gray-500">
             Chưa có kết quả. Bấm <span className="text-gray-300">Chạy</span> (Ctrl+Enter / F5) để xem
@@ -184,19 +227,19 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                 key={entry.id}
                 className={`flex items-start gap-2.5 px-3 py-1.5 ${mauDong(entry.level)}`}
               >
-                <span className="w-[62px] shrink-0 text-[10px] font-semibold tracking-wide opacity-80 pt-0.5">
+                <span className="w-[62px] shrink-0 pt-0.5 text-[10px] font-semibold tracking-wide opacity-80">
                   {nhanMucLog(entry.level)}
                 </span>
                 <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-xs">
                   {entry.message}
                 </pre>
-                <div className="flex shrink-0 items-center gap-2 text-[11px] tabular-nums text-gray-500 pt-0.5">
+                <div className="flex shrink-0 items-center gap-2 pt-0.5 text-[11px] tabular-nums text-gray-500">
                   {typeof entry.vnLine === 'number' && entry.vnLine > 0 && (
                     <button
                       type="button"
                       onClick={() => onJumpToLine(entry.vnLine!)}
                       title={`Nhảy tới dòng ${entry.vnLine} trong trình soạn thảo`}
-                      className="text-sky-400 hover:text-sky-300 hover:underline whitespace-nowrap"
+                      className="whitespace-nowrap text-sky-400 hover:text-sky-300 hover:underline"
                     >
                       Dòng {entry.vnLine}
                     </button>

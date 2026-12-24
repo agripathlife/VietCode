@@ -36,13 +36,22 @@ npx --yes tsx --test src/transpiler/transpiler.test.ts src/runtime/runtime.test.
 
 ## Build & Deploy lên GitHub Pages
 
-File `vite.config.ts` đã cấu hình sẵn `base: './'` và `vite-plugin-pwa`:
+File `vite.config.ts` đã cấu hình sẵn `base: './'` và `vite-plugin-pwa`, kèm sẵn workflow tự động tại `.github/workflows/deploy-pages.yml`.
+
+Để bật tự động xuất bản mỗi khi đẩy code lên nhánh `main`:
+
+1. Vào **Settings → Pages** của repository trên GitHub.
+2. Tại mục **Build and deployment → Source**, chọn **GitHub Actions**.
+3. Push lên nhánh `main` (hoặc vào tab **Actions → Triển khai VietCode PWA lên GitHub Pages → Run workflow** để chạy thủ công).
+
+Chạy build kiểm tra ở máy cục bộ:
 
 ```bash
+npm run lint
 npm run build
 ```
 
-Sau đó đẩy toàn bộ thư mục `dist/` lên nhánh `gh-pages` (hoặc qua GitHub Actions).
+Workflow sẽ tự kiểm tra TypeScript (`npm run lint`), build ra thư mục `dist/`, thêm `.nojekyll` và triển khai thẳng lên GitHub Pages (không cần tạo nhánh `gh-pages` thủ công).
 
 ## Lưu ý thực tế về chế độ Offline
 

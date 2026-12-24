@@ -1,19 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
 import type { editor as MonacoEditor } from 'monaco-editor';
-import { AlertTriangle, Code, Copy, Check, Eye, Play, RefreshCw, Square, Terminal } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Crosshair,
+  Eye,
+  Play,
+  RefreshCw,
+  Square,
+  Terminal,
+} from 'lucide-react';
 import { khoiTaoMonacoNoiBo } from '../editor/monacoSetup';
 import { VIETCODE_THEME_ID, VNLANG_ID, VNLANG_PY_ID } from '../editor/vnlangConfig';
-import { layProfileNgonNgu } from '../transpiler/universal/universalEngine';
 import type { TranspileResult } from '../transpiler/types';
+import { layProfileNgonNgu } from '../transpiler/universal/universalEngine';
 import type { CodeViewMode, IdentifierMode, TargetLang, UniversalLang } from '../types';
 import { VietnameseContextMenu, type ContextMenuState } from './VietnameseContextMenu';
 
 export type RightTab = 'preview' | 'code';
 
 interface PreviewPaneProps {
-  activeTab: RightTab;
-  onTabChange: (tab: RightTab) => void;
+  /** 'preview' cho Live Preview / Runtime, 'code' khi mobile mở tab Mã đích */
+  mode: RightTab;
   targetLang: TargetLang;
   identifierMode: IdentifierMode;
   isUniversalFile: boolean;
@@ -28,17 +38,13 @@ interface PreviewPaneProps {
   hasRunOnce: boolean;
   isRunningPython: boolean;
   pyodideReady: boolean;
+  inspectHover?: boolean;
+  hoveredLine?: number | null;
+  iframeRef?: React.RefObject<HTMLIFrameElement | null>;
+  onToggleInspectHover?: () => void;
   onRun: () => void;
   onStop: () => void;
-}
-
-function tenNgonNguDich(lang: TargetLang): string {
-  if (lang === 'python') return 'Python';
-  if (lang === 'html') return 'HTML/JS';
-  if (lang === 'rust') return 'Rust';
-  if (lang === 'c') return 'C';
-  if (lang === 'cpp') return 'C++';
-  return 'JavaScript';
+  onOpenCodeView?: () => void;
 }
 
 function monacoLangForTarget(lang: TargetLang): string {
@@ -59,12 +65,11 @@ function tenFileDichMau(activeFileName: string, targetLang: TargetLang): string 
 }
 
 /**
- * Cột phải chia 2 tab: Live Preview (iframe sandbox / Python / hướng dẫn chạy Rust, C, C++)
- * và tab đối chiếu song song (Mã đích cho .vn hoặc Mã gốc ↔ Tiếng Việt cho file phổ quát).
+ * Khung Live Preview (iframe sandbox / Pyodide / hướng dẫn lệnh Rust-C-C++)
+ * và chế độ xem Mã đích cho màn hình di động.
  */
 export const PreviewPane: React.FC<PreviewPaneProps> = ({
-  activeTab,
-  onTabChange,
+  mode,
   targetLang,
   identifierMode,
   isUniversalFile,
@@ -79,17 +84,50 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
   hasRunOnce,
   isRunningPython,
   pyodideReady,
+  inspectHover = true,
+  hoveredLine = null,
+  iframeRef,
+  onToggleInspectHover,
   onRun,
   onStop,
+  onOpenCodeView,
 }) => {
   const [copied, setCopied] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ open: false, x: 0, y: 0 });
   const codeEditorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
+  const monacoRef = useRef<typeof import('monaco-editor') | null>(null);
+  const codeDecorationsRef = useRef<MonacoEditor.IEditorDecorationsCollection | null>(null);
+  const [codeReady, setCodeReady] = useState(false);
 
   useEffect(() => {
     khoiTaoMonacoNoiBo();
   }, []);
+
+  useEffect(() => {
+    const editor = codeEditorRef.current;
+    const monacoApi = monacoRef.current;
+    if (!codeReady || !editor || !monacoApi || mode !== 'code') return;
+    if (!codeDecorationsRef.current) {
+      codeDecorationsRef.current = editor.createDecorationsCollection([]);
+    }
+    const model = editor.getModel();
+    if (!model || !hoveredLine || hoveredLine < 1 || hoveredLine > model.getLineCount()) {
+      codeDecorationsRef.current.clear();
+      return;
+    }
+    codeDecorationsRef.current.set([
+      {
+        range: new monacoApi.Range(hoveredLine, 1, hoveredLine, 1),
+        options: {
+          isWholeLine: true,
+          className: 'vc-hover-line-highlight',
+          linesDecorationsClassName: 'vc-hover-line-glyph',
+        },
+      },
+    ]);
+    editor.revealLineInCenterIfOutsideViewport(hoveredLine, monacoApi.editor.ScrollType.Smooth);
+  }, [codeReady, hoveredLine, mode]);
 
   const profile = isUniversalFile && universalLang
     ? layProfileNgonNgu(universalLang)
@@ -118,7 +156,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
     try {
       await navigator.clipboard.writeText(displayedCode);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      window.setTimeout(() => setCopied(false), 1600);
     } catch {
       // Bỏ qua nếu môi trường chặn clipboard
     }
@@ -129,7 +167,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
     try {
       await navigator.clipboard.writeText(runCmd);
       setCopiedCmd(true);
-      setTimeout(() => setCopiedCmd(false), 1600);
+      window.setTimeout(() => setCopiedCmd(false), 1600);
     } catch {
       // Bỏ qua nếu môi trường chặn clipboard
     }
@@ -137,54 +175,52 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
 
   return (
     <section
-      aria-label="Kết quả xem trước và mã đối chiếu"
-      className="flex h-full min-w-0 flex-col bg-[#14151a]"
+      aria-label={mode === 'preview' ? 'Khung xem trước trực tiếp' : 'Mã đối chiếu'}
+      className="flex h-full min-h-0 min-w-0 flex-col bg-[#14151a]"
     >
-      {/* Thanh chuyển 2 tab */}
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[#2a2e39] bg-[#1a1c23] px-2">
-        <div role="tablist" aria-label="Chế độ xem cột phải" className="flex h-full items-center gap-1">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'preview'}
-            onClick={() => onTabChange('preview')}
-            className={`flex h-full items-center gap-1.5 px-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-blue-500 ${
-              activeTab === 'preview'
-                ? 'border-b-2 border-b-blue-500 text-gray-100'
-                : 'text-gray-400 hover:text-gray-200'
-            }`}
-          >
-            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Live Preview</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'code'}
-            onClick={() => onTabChange('code')}
-            className={`flex h-full items-center gap-1.5 px-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-blue-500 ${
-              activeTab === 'code'
-                ? 'border-b-2 border-b-blue-500 text-gray-100'
-                : 'text-gray-400 hover:text-gray-200'
-            }`}
-          >
-            <Code className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{codeTabLabel}</span>
-          </button>
+      {/* Thanh tiêu đề gọn (32px) */}
+      <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-[#262a35] bg-[#16181f] px-2.5">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-gray-200">
+          <Eye className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
+          <span>{mode === 'preview' ? 'Live Preview' : codeTabLabel}</span>
+          {mode === 'code' && (
+            <span className="text-[11px] font-normal tabular-nums text-gray-500">
+              {isUniversalFile
+                ? `${companionReplacedCount} ánh xạ`
+                : `${transpiled.replacedKeywords} từ khóa`}
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {activeTab === 'preview' && targetLang !== 'python' && !isExternalRuntime && (
+        <div className="flex shrink-0 items-center gap-1">
+          {mode === 'preview' && targetLang !== 'python' && !isExternalRuntime && (
             <>
+              {targetLang === 'html' && onToggleInspectHover && (
+                <button
+                  type="button"
+                  onClick={onToggleInspectHover}
+                  aria-pressed={inspectHover}
+                  aria-label={inspectHover ? 'Tắt soi mã khi hover' : 'Bật soi mã khi hover'}
+                  title="Bật/tắt soi dòng mã tương ứng khi di chuột vào phần tử trên Live Preview"
+                  className={`mr-0.5 flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    inspectHover
+                      ? 'border border-sky-500/40 bg-sky-500/20 text-sky-300'
+                      : 'border border-transparent text-gray-400 hover:bg-[#262a35] hover:text-gray-200'
+                  }`}
+                >
+                  <Crosshair className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Soi hover</span>
+                </button>
+              )}
               {hasRunOnce && (
                 <button
                   type="button"
                   onClick={onStop}
                   title="Dừng Live Preview"
                   aria-label="Dừng xem trước"
-                  className="rounded p-1.5 text-rose-300 transition-colors hover:bg-rose-600/25 hover:text-rose-200"
+                  className="rounded p-1 text-rose-300 transition-colors hover:bg-rose-600/25 hover:text-rose-200"
                 >
-                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                  <Square className="h-3 w-3 fill-current" aria-hidden="true" />
                 </button>
               )}
               <button
@@ -192,18 +228,18 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
                 onClick={onRun}
                 title="Chạy lại Live Preview"
                 aria-label="Làm mới xem trước"
-                className="rounded p-1.5 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100"
+                className="rounded p-1 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </>
           )}
-          {activeTab === 'code' && (
+          {mode === 'code' && (
             <button
               type="button"
               onClick={handleCopy}
               title={`Sao chép ${codeTabLabel.toLowerCase()}`}
-              className="flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-gray-300 transition-colors hover:bg-[#262a35] hover:text-white whitespace-nowrap shrink-0"
+              className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-gray-300 transition-colors hover:bg-[#262a35] hover:text-white"
             >
               {copied ? (
                 <>
@@ -221,45 +257,34 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
         </div>
       </div>
 
-      {/* Nội dung tab */}
+      {/* Nội dung chính */}
       <div className="relative min-h-0 flex-1">
-        {/* Giữ iframe sandbox luôn tồn tại khi đã chạy JS/HTML để Ctrl+Enter luôn thực thi ngay cả khi đang soi mã đối chiếu */}
         {!isExternalRuntime && targetLang !== 'python' && hasRunOnce && (
           <iframe
+            ref={iframeRef}
             key={iframeKey}
             title="Live Preview VietCode"
             sandbox="allow-scripts"
             srcDoc={srcDoc}
             data-testid="preview-iframe"
-            className={`h-full w-full border-0 ${
-              activeTab === 'preview' ? 'block' : 'hidden'
-            } ${targetLang === 'html' ? 'bg-white' : 'bg-[#14151a]'}`}
+            className={`h-full w-full border-0 ${mode === 'preview' ? 'block' : 'hidden'} ${
+              targetLang === 'html' ? 'bg-white' : 'bg-[#14151a]'
+            }`}
           />
         )}
 
-        {activeTab === 'preview' && isExternalRuntime && profile && (
-          <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+        {mode === 'preview' && isExternalRuntime && profile && (
+          <div className="flex h-full flex-col items-center justify-center p-5 text-center">
             <div className="max-w-md space-y-3 rounded-lg border border-[#2a2e39] bg-[#1a1c23] p-5 text-left">
               <div className="flex items-center gap-2">
                 <Terminal className="h-4 w-4 text-sky-400" aria-hidden="true" />
                 <h2 className="text-sm font-semibold text-gray-100">
-                  {isUniversalFile
-                    ? `Biên dịch & chạy mã ${profile.label} gốc`
-                    : `Biên dịch & chạy mã ${profile.label} đã chuyển`}
+                  Biên dịch & chạy mã {profile.label}
                 </h2>
               </div>
               <p className="text-xs leading-relaxed text-gray-400">
-                {isUniversalFile ? (
-                  <>
-                    VietCode giữ nguyên <strong className="text-gray-200">mã gốc {profile.label}</strong>{' '}
-                    khi bạn đọc và sửa bằng tiếng Việt.
-                  </>
-                ) : (
-                  <>
-                    VietCode đã chuyển mã tiếng Việt sang <strong className="text-gray-200">{profile.label}</strong>.
-                  </>
-                )}{' '}
-                Trình duyệt tĩnh không tự chạy trình biên dịch native ({profile.shortLabel}), nên bạn sao chép lệnh dưới đây để chạy trên máy hoặc môi trường CI:
+                Trình duyệt tĩnh không tích hợp trình biên dịch native ({profile.shortLabel}). Sao chép
+                lệnh sau để chạy trên máy hoặc CI:
               </p>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2 rounded-md border border-[#323745] bg-[#14151a] px-3 py-2">
@@ -274,18 +299,18 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
                     {copiedCmd ? 'Đã chép' : 'Chép lệnh'}
                   </button>
                 </div>
-                {runCmdNote && (
-                  <p className="text-[11px] text-gray-500">Gợi ý thêm: {runCmdNote}</p>
-                )}
+                {runCmdNote && <p className="text-[11px] text-gray-500">Gợi ý: {runCmdNote}</p>}
               </div>
               <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onTabChange('code')}
-                  className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
-                >
-                  Xem {codeTabLabel}
-                </button>
+                {onOpenCodeView && (
+                  <button
+                    type="button"
+                    onClick={onOpenCodeView}
+                    className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
+                  >
+                    Xem {codeTabLabel}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleCopy}
@@ -298,23 +323,18 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
           </div>
         )}
 
-        {activeTab === 'preview' && !isExternalRuntime && targetLang === 'python' && (
-          <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+        {mode === 'preview' && !isExternalRuntime && targetLang === 'python' && (
+          <div className="flex h-full flex-col items-center justify-center p-5 text-center">
             <div className="max-w-sm space-y-3 rounded-lg border border-[#2a2e39] bg-[#1a1c23] p-5">
               <h2 className="text-sm font-semibold text-gray-100">
-                Môi trường chạy Python (Pyodide)
+                Môi trường Python (Pyodide)
               </h2>
               <p className="text-xs leading-relaxed text-gray-400">
-                {isUniversalFile
-                  ? 'Khi bấm Chạy gốc, VietCode luôn chạy đúng mã Python gốc trên trình duyệt qua WebAssembly (Pyodide).'
-                  : 'Mã Python được chạy trực tiếp trên trình duyệt qua WebAssembly (Pyodide).'}
-              </p>
-              <p className="text-[11px] text-gray-500">
                 {pyodideReady
-                  ? 'Pyodide đã được nạp sẵn trong phiên này.'
-                  : 'Lần chạy đầu tiên sẽ tự động tải Pyodide từ CDN (~15–20MB).'}
+                  ? 'Pyodide đã sẵn sàng trong bộ nhớ.'
+                  : 'Lần chạy đầu sẽ tự tải Pyodide (~15–20MB) và lưu đệm offline.'}
               </p>
-              <div className="pt-1 flex items-center justify-center gap-2">
+              <div className="flex items-center justify-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={onRun}
@@ -322,31 +342,23 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                  <span>{isRunningPython ? 'Đang chạy Python...' : 'Chạy mã Python'}</span>
+                  <span>{isRunningPython ? 'Đang chạy...' : 'Chạy mã Python'}</span>
                 </button>
-                {isRunningPython && (
+                {onOpenCodeView && (
                   <button
                     type="button"
-                    onClick={onStop}
-                    className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-600/20 px-3 py-1.5 text-xs font-medium text-rose-200 transition-colors hover:bg-rose-600/35"
+                    onClick={onOpenCodeView}
+                    className="rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-[#2e3240]"
                   >
-                    <Square className="h-3 w-3 fill-current" aria-hidden="true" />
-                    <span>Dừng</span>
+                    Soi mã
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onTabChange('code')}
-                  className="rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-[#2e3240]"
-                >
-                  Soi mã
-                </button>
               </div>
             </div>
           </div>
         )}
 
-        {activeTab === 'preview' && !isExternalRuntime && targetLang !== 'python' && !hasRunOnce && (
+        {mode === 'preview' && !isExternalRuntime && targetLang !== 'python' && !hasRunOnce && (
           <div className="flex h-full flex-col items-center justify-center p-6 text-center">
             <div className="max-w-xs space-y-3">
               <p className="text-sm font-medium text-gray-200">Sẵn sàng xem trước</p>
@@ -356,7 +368,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
                 <kbd className="rounded border border-[#323745] bg-[#1a1c23] px-1 py-0.5 font-mono text-[11px] text-gray-300">
                   Ctrl+Enter
                 </kbd>
-                ) để thực thi trong khung sandbox an toàn.
+                ) để chạy trong khung sandbox an toàn.
               </p>
               <button
                 type="button"
@@ -370,7 +382,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
           </div>
         )}
 
-        {activeTab === 'code' && (
+        {mode === 'code' && (
           <div
             className="h-full w-full"
             data-testid="transpiled-code-container"
@@ -385,13 +397,17 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
               theme={VIETCODE_THEME_ID}
               value={displayedCode}
               beforeMount={() => khoiTaoMonacoNoiBo()}
-              onMount={(editor) => {
+              onMount={(editor, monaco) => {
                 codeEditorRef.current = editor;
+                monacoRef.current = monaco;
+                setCodeReady(true);
               }}
               options={{
                 contextmenu: false,
                 readOnly: true,
-                fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                domReadOnly: true,
+                fontFamily:
+                  "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                 fontSize: 13,
                 lineHeight: 22,
                 minimap: { enabled: false },
@@ -399,15 +415,13 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
                 wordWrap: 'on',
                 automaticLayout: true,
                 padding: { top: 12, bottom: 12 },
-                domReadOnly: true,
               }}
             />
           </div>
         )}
       </div>
 
-      {/* Cảnh báo trung thực khi có cú pháp ngoài tập lệnh phổ quát */}
-      {!isUniversalFile && transpiled.warnings.length > 0 && (
+      {mode === 'code' && !isUniversalFile && transpiled.warnings.length > 0 && (
         <div
           role="status"
           className="flex items-start gap-2 border-t border-amber-500/30 bg-amber-950/30 px-3 py-1.5 text-[11px] text-amber-200"
@@ -417,34 +431,19 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
         </div>
       )}
 
-      {/* Dòng thông tin chuyển mã (văn bản phẳng, không pill) */}
-      <div className="flex h-7 shrink-0 items-center justify-between border-t border-[#262a35] bg-[#1a1c23] px-3 text-[11px] text-gray-400">
-        {isUniversalFile && profile ? (
-          <>
-            <div className="flex items-center gap-2 truncate">
-              <span>Đối chiếu: {codeTabLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span>Bảo toàn 1-1</span>
-            </div>
-            <div className="flex items-center gap-2 tabular-nums shrink-0">
-              <span>{companionReplacedCount} từ khóa ánh xạ</span>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="flex items-center gap-2 truncate">
-              <span>Đích: {tenNgonNguDich(targetLang)}</span>
-              <span aria-hidden="true">·</span>
-              <span>{identifierMode === 'khong_dau' ? 'Tên không dấu' : 'Giữ Unicode'}</span>
-            </div>
-            <div className="flex items-center gap-2 tabular-nums shrink-0">
-              <span>{transpiled.replacedKeywords} từ khóa</span>
-              <span aria-hidden="true">·</span>
-              <span>{transpiled.normalizedIdentifiers} biến</span>
-            </div>
-          </>
-        )}
-      </div>
+      {mode === 'code' && (
+        <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#262a35] bg-[#1a1c23] px-3 text-[11px] text-gray-400">
+          <span>
+            {isUniversalFile ? 'Bảo toàn 1-1' : identifierMode === 'khong_dau' ? 'Tên không dấu' : 'Giữ Unicode'}
+          </span>
+          <span className="tabular-nums">
+            {isUniversalFile
+              ? `${companionReplacedCount} từ khóa ánh xạ`
+              : `${transpiled.replacedKeywords} từ khóa · ${transpiled.normalizedIdentifiers} biến`}
+          </span>
+        </div>
+      )}
+
       <VietnameseContextMenu
         menu={contextMenu}
         readOnly

@@ -47,3 +47,38 @@
     background-color: #464d61;
   }
 }
+
+@keyframes vietcode-badge-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.06);
+  }
+}
+
+.vc-badge-pulse {
+  animation: vietcode-badge-pulse 0.7s ease-in-out 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-badge-pulse {
+    animation: none;
+  }
+}
+
+.vc-hover-line-highlight {
+  background-color: rgba(56, 189, 248, 0.14);
+  box-shadow: inset 2px 0 0 #38bdf8;
+}
+
+.vc-hover-line-glyph {
+  background-color: #38bdf8;
+  width: 3px !important;
+  margin-left: 3px;
+  border-radius: 2px;
+}
+
+
