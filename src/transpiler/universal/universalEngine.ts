@@ -1,0 +1,516 @@
+import webProfileRaw from './profiles/web.json';
+import pythonProfileRaw from './profiles/python.json';
+import rustProfileRaw from './profiles/rust.json';
+import cProfileRaw from './profiles/c.json';
+import cppProfileRaw from './profiles/cpp.json';
+import type { UniversalLang } from '../../types';
+import { chuyenHtmlCss, chuyenKhoiCss } from '../htmlCssTranspiler';
+import type { LanguageProfile, UniversalToken, UniversalTransformResult } from './schema';
+
+const WEB_PROFILE = webProfileRaw as LanguageProfile;
+const PYTHON_PROFILE = pythonProfileRaw as LanguageProfile;
+const RUST_PROFILE = rustProfileRaw as LanguageProfile;
+const C_PROFILE = cProfileRaw as LanguageProfile;
+const CPP_PROFILE = cppProfileRaw as LanguageProfile;
+
+// TypeScript dùng chung bảng từ khóa với Web (JS/TS) và chỉ khác metadata
+const TS_PROFILE: LanguageProfile = {
+  ...WEB_PROFILE,
+  id: 'typescript',
+  label: 'TypeScript',
+  shortLabel: 'TS',
+  extensions: ['.ts', '.tsx'],
+  monacoLanguage: 'typescript',
+  runCommandHint: 'npx tsx {file}  (hoặc biên dịch bằng tsc)',
+  runtime: 'external',
+};
+
+const HTML_PROFILE: LanguageProfile = {
+  ...WEB_PROFILE,
+  id: 'html',
+  label: 'HTML / Web',
+  shortLabel: 'HTML',
+  extensions: ['.html', '.htm'],
+  monacoLanguage: 'html',
+  commentStyle: 'html',
+  runtime: 'iframe-html',
+};
+
+const CSS_PROFILE: LanguageProfile = {
+  ...WEB_PROFILE,
+  id: 'css',
+  label: 'CSS / Kiểu dáng',
+  shortLabel: 'CSS',
+  extensions: ['.css'],
+  monacoLanguage: 'css',
+  commentStyle: 'c',
+  runtime: 'iframe-html',
+};
+
+export const DANH_SACH_PROFILE: LanguageProfile[] = [
+  WEB_PROFILE,
+  PYTHON_PROFILE,
+  RUST_PROFILE,
+  C_PROFILE,
+  CPP_PROFILE,
+];
+
+const PROFILE_MAP: Record<UniversalLang, LanguageProfile> = {
+  javascript: WEB_PROFILE,
+  typescript: TS_PROFILE,
+  html: HTML_PROFILE,
+  css: CSS_PROFILE,
+  python: PYTHON_PROFILE,
+  rust: RUST_PROFILE,
+  c: C_PROFILE,
+  cpp: CPP_PROFILE,
+};
+
+interface CompiledLookup {
+  toVi: Map<string, string>;
+  toOrig: Map<string, string>;
+}
+
+const LOOKUP_CACHE = new Map<UniversalLang, CompiledLookup>();
+
+function layBangTraCuu(lang: UniversalLang): CompiledLookup {
+  const cached = LOOKUP_CACHE.get(lang);
+  if (cached) return cached;
+
+  const profile = PROFILE_MAP[lang];
+  const toVi = new Map<string, string>();
+  const toOrig = new Map<string, string>();
+
+  for (const entry of profile.keywords) {
+    const kOrig = entry.orig.normalize('NFC');
+    const kVi = entry.vi.normalize('NFC');
+    toVi.set(kOrig, kVi);
+    toOrig.set(kVi, kOrig);
+  }
+
+  const compiled = { toVi, toOrig };
+  LOOKUP_CACHE.set(lang, compiled);
+  return compiled;
+}
+
+export function layProfileNgonNgu(lang: UniversalLang): LanguageProfile {
+  return PROFILE_MAP[lang];
+}
+
+/**
+ * Nhận diện ngôn ngữ phổ quát dựa trên phần mở rộng của tên file (GitHub hoặc cục bộ).
+ */
+export function nhanDienNgonNguTuTenFile(fileName: string): UniversalLang {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.rs')) return 'rust';
+  if (lower.endsWith('.cpp') || lower.endsWith('.cc') || lower.endsWith('.cxx') || lower.endsWith('.hpp') || lower.endsWith('.hh') || lower.endsWith('.hxx')) {
+    return 'cpp';
+  }
+  if (lower.endsWith('.c') || lower.endsWith('.h')) return 'c';
+  if (lower.endsWith('.py') || lower.endsWith('.pyw')) return 'python';
+  if (lower.endsWith('.ts') || lower.endsWith('.tsx')) return 'typescript';
+  if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
+  if (lower.endsWith('.css')) return 'css';
+  return 'javascript';
+}
+
+const RE_IDENT_START = /[\p{L}_$]/u;
+const RE_IDENT_PART = /[\p{L}\p{M}\p{N}_$]/u;
+const RE_DIGIT = /[0-9]/;
+
+/**
+ * Lexer phổ quát giữ nguyên 100% ký tự trắng, comment, chuỗi, lifetime Rust,
+ * raw string và header tiền xử lý để đảm bảo chuyển đổi 2 chiều Gốc ↔ Tiếng Việt không mất dữ liệu.
+ */
+export function tokenizeUniversal(source: string, lang: UniversalLang): UniversalToken[] {
+  const tokens: UniversalToken[] = [];
+  const profile = PROFILE_MAP[lang];
+  let i = 0;
+  let line = 1;
+
+  const peek = (offset = 0) => source[i + offset] ?? '';
+  const advance = () => {
+    const ch = source[i] ?? '';
+    i += 1;
+    if (ch === '\n') line += 1;
+    return ch;
+  };
+  const push = (type: UniversalToken['type'], value: string, startLine: number) => {
+    if (value.length > 0) tokens.push({ type, value, line: startLine });
+  };
+
+  while (i < source.length) {
+    const ch = peek();
+    const startLine = line;
+
+    // Xuống dòng
+    if (ch === '\r') {
+      push('newline', peek(1) === '\n' ? advance() + advance() : advance(), startLine);
+      continue;
+    }
+    if (ch === '\n') {
+      push('newline', advance(), startLine);
+      continue;
+    }
+
+    // Khoảng trắng ngang
+    if (ch === ' ' || ch === '\t' || ch === '\f' || ch === '\v') {
+      let buf = '';
+      while (i < source.length && (peek() === ' ' || peek() === '\t' || peek() === '\f' || peek() === '\v')) {
+        buf += advance();
+      }
+      push('whitespace', buf, startLine);
+      continue;
+    }
+
+    // Comment dòng & khối kiểu C (JS, TS, Rust, C, C++)
+    if (profile.commentStyle === 'c') {
+      if (ch === '/' && peek(1) === '/') {
+        let buf = '';
+        while (i < source.length && peek() !== '\n') buf += advance();
+        push('comment', buf, startLine);
+        continue;
+      }
+      if (ch === '/' && peek(1) === '*') {
+        let buf = advance() + advance();
+        while (i < source.length) {
+          if (peek() === '*' && peek(1) === '/') {
+            buf += advance() + advance();
+            break;
+          }
+          buf += advance();
+        }
+        push('comment', buf, startLine);
+        continue;
+      }
+    }
+
+    // Comment Python (#)
+    if (profile.commentStyle === 'python' && ch === '#') {
+      let buf = '';
+      while (i < source.length && peek() !== '\n') buf += advance();
+      push('comment', buf, startLine);
+      continue;
+    }
+
+    // Chỉ thị tiền xử lý C / C++: chỉ ánh xạ từ khóa ngay sau `#`, bỏ qua tên file header `<stdio.h>`
+    if (profile.hasPreprocessor && ch === '#') {
+      push('punctuation', advance(), startLine);
+      let ws = '';
+      while (i < source.length && (peek() === ' ' || peek() === '\t')) ws += advance();
+      if (ws) push('whitespace', ws, startLine);
+
+      let directive = '';
+      while (i < source.length && RE_IDENT_PART.test(peek())) directive += advance();
+      if (directive) {
+        push('identifier', directive, startLine);
+        const norm = directive.normalize('NFC');
+        if (norm === 'include' || norm === 'nhập_thư_viện') {
+          let rest = '';
+          while (i < source.length && peek() !== '\n' && !(peek() === '/' && (peek(1) === '/' || peek(1) === '*'))) {
+            rest += advance();
+          }
+          push('preprocessor', rest, startLine);
+          continue;
+        }
+      }
+      continue;
+    }
+
+    // Raw string của Rust: r"...", r#"..."#, br#"..."#
+    if (lang === 'rust' && (ch === 'r' || (ch === 'b' && peek(1) === 'r'))) {
+      let j = i;
+      let prefix = '';
+      if (ch === 'b') {
+        prefix += source[j++];
+      }
+      if (source[j] === 'r') {
+        let hashes = 0;
+        let k = j + 1;
+        while (source[k] === '#') {
+          hashes += 1;
+          k += 1;
+        }
+        if (source[k] === '"') {
+          const closing = '"' + '#'.repeat(hashes);
+          let buf = '';
+          const totalPrefix = k - i + 1;
+          for (let t = 0; t < totalPrefix; t += 1) buf += advance();
+          while (i < source.length) {
+            if (source.startsWith(closing, i)) {
+              for (let t = 0; t < closing.length; t += 1) buf += advance();
+              break;
+            }
+            buf += advance();
+          }
+          push('string', buf, startLine);
+          void prefix;
+          continue;
+        }
+      }
+    }
+
+    // Raw string của C++: R"(...)" hoặc R"delim(...)delim"
+    if (lang === 'cpp' && ch === 'R' && peek(1) === '"') {
+      let delim = '';
+      let k = i + 2;
+      while (k < source.length && source[k] !== '(' && source[k] !== '\n' && delim.length < 16) {
+        delim += source[k++];
+      }
+      if (source[k] === '(') {
+        const closing = `)${delim}"`;
+        let buf = '';
+        const openLen = k - i + 1;
+        for (let t = 0; t < openLen; t += 1) buf += advance();
+        while (i < source.length) {
+          if (source.startsWith(closing, i)) {
+            for (let t = 0; t < closing.length; t += 1) buf += advance();
+            break;
+          }
+          buf += advance();
+        }
+        push('string', buf, startLine);
+        continue;
+      }
+    }
+
+    // Lifetime trong Rust ('a, 'static) — không được nuốt như chuỗi nháy đơn!
+    if (lang === 'rust' && ch === "'") {
+      if (peek(1) === '\\') {
+        // Ký tự escape kiểu '\n', '\''
+        let buf = advance();
+        while (i < source.length) {
+          if (peek() === '\\' && i + 1 < source.length) {
+            buf += advance() + advance();
+            continue;
+          }
+          if (peek() === "'") {
+            buf += advance();
+            break;
+          }
+          buf += advance();
+        }
+        push('char', buf, startLine);
+        continue;
+      }
+      if (RE_IDENT_START.test(peek(1)) && peek(2) !== "'") {
+        let buf = advance();
+        while (i < source.length && RE_IDENT_PART.test(peek())) buf += advance();
+        push('lifetime', buf, startLine);
+        continue;
+      }
+    }
+
+    // Chuỗi ba nháy của Python ("""...""" hoặc '''...''')
+    if (lang === 'python' && (ch === '"' || ch === "'") && peek(1) === ch && peek(2) === ch) {
+      const q = ch;
+      let buf = advance() + advance() + advance();
+      while (i < source.length) {
+        if (peek() === '\\' && i + 1 < source.length) {
+          buf += advance() + advance();
+          continue;
+        }
+        if (peek() === q && peek(1) === q && peek(2) === q) {
+          buf += advance() + advance() + advance();
+          break;
+        }
+        buf += advance();
+      }
+      push('string', buf, startLine);
+      continue;
+    }
+
+    // Chuỗi thường (", ', `)
+    if (ch === '"' || ch === "'" || (profile.commentStyle === 'c' && ch === '`')) {
+      const q = ch;
+      let buf = advance();
+      while (i < source.length) {
+        if (peek() === '\\' && i + 1 < source.length) {
+          buf += advance() + advance();
+          continue;
+        }
+        if (peek() === q) {
+          buf += advance();
+          break;
+        }
+        buf += advance();
+      }
+      push(q === "'" ? 'char' : 'string', buf, startLine);
+      continue;
+    }
+
+    // Số
+    if (RE_DIGIT.test(ch)) {
+      let buf = '';
+      while (i < source.length && /[0-9a-zA-Z_.]/.test(peek())) {
+        if (peek() === '.' && !RE_DIGIT.test(peek(1))) break;
+        buf += advance();
+      }
+      push('number', buf, startLine);
+      continue;
+    }
+
+    // Định danh / từ khóa (Unicode NFC & NFD)
+    if (RE_IDENT_START.test(ch)) {
+      let buf = '';
+      while (i < source.length && RE_IDENT_PART.test(peek())) buf += advance();
+      push('identifier', buf, startLine);
+      continue;
+    }
+
+    // Dấu câu
+    if ('(){}[];:,.'.includes(ch)) {
+      push('punctuation', advance(), startLine);
+      continue;
+    }
+
+    // Toán tử
+    push('operator', advance(), startLine);
+  }
+
+  return tokens;
+}
+
+function transformCodeTokens(
+  source: string,
+  lang: UniversalLang,
+  direction: 'to-vi' | 'to-orig'
+): { code: string; replacedCount: number } {
+  const tokens = tokenizeUniversal(source, lang);
+  const lookup = layBangTraCuu(lang);
+  const map = direction === 'to-vi' ? lookup.toVi : lookup.toOrig;
+
+  let output = '';
+  let replacedCount = 0;
+  let prevSignificant: string | null = null;
+
+  const timTokenKeTiep = (startIdx: number): string | null => {
+    for (let j = startIdx + 1; j < tokens.length; j += 1) {
+      const t = tokens[j];
+      if (t.type !== 'whitespace' && t.type !== 'newline' && t.type !== 'comment') {
+        return t.value;
+      }
+    }
+    return null;
+  };
+
+  for (let idx = 0; idx < tokens.length; idx += 1) {
+    const token = tokens[idx];
+    if (token.type === 'identifier') {
+      const key = token.value.normalize('NFC');
+      const isPropertyAccess = prevSignificant === '.';
+      const nextSignificant = timTokenKeTiep(idx);
+      const isObjectKey =
+        (lang === 'javascript' || lang === 'typescript' || lang === 'html') &&
+        nextSignificant === ':' &&
+        (prevSignificant === '{' || prevSignificant === ',' || prevSignificant === ';');
+
+      // Không dịch khóa object literal hoặc tên thuộc tính ngay sau dấu chấm
+      // (riêng macro Rust println! hay std::cout có '!' / '::' nên vẫn được dịch chính xác 1-1!)
+      const mapped = !isPropertyAccess && !isObjectKey ? map.get(key) : undefined;
+      if (mapped !== undefined) {
+        output += mapped;
+        replacedCount += 1;
+      } else {
+        output += token.value;
+      }
+      prevSignificant = token.value;
+    } else {
+      output += token.value;
+      if (token.type !== 'whitespace' && token.type !== 'newline' && token.type !== 'comment') {
+        prevSignificant = token.value;
+      }
+    }
+  }
+
+  return { code: output, replacedCount };
+}
+
+function transformHtmlUniversal(
+  source: string,
+  direction: 'to-vi' | 'to-orig'
+): { code: string; replacedCount: number } {
+  const webPass = chuyenHtmlCss(source, direction);
+  const working = webPass.code;
+  let replacedCount = webPass.replacedCount;
+  const scriptRegex = /(<(?:script|mã_lệnh)\b[^>]*>)([\s\S]*?)(<\/(?:script|mã_lệnh)>)/gi;
+  let result = '';
+  let lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = scriptRegex.exec(working)) !== null) {
+    result += working.slice(lastIndex, match.index);
+    const openTag = match[1];
+    const body = match[2];
+    const closeTag = match[3];
+    if (/\b(?:src|nguồn)\s*=/i.test(openTag) && body.trim().length === 0) {
+      result += openTag + body + closeTag;
+    } else {
+      const converted = transformCodeTokens(body, 'javascript', direction);
+      replacedCount += converted.replacedCount;
+      result += openTag + converted.code + closeTag;
+    }
+    lastIndex = match.index + match[0].length;
+  }
+
+  result += working.slice(lastIndex);
+  return { code: result, replacedCount };
+}
+
+/**
+ * Chuyển mã nguồn gốc bất kỳ (JS, TS, HTML, Python, Rust, C, C++) sang góc nhìn Tiếng Việt có dấu.
+ * Đảm bảo bảo toàn số dòng 1-1 và không đụng vào chuỗi, comment, lifetime hay header.
+ */
+export function chuyenSangTiengViet(
+  source: string,
+  lang: UniversalLang
+): UniversalTransformResult {
+  let converted: { code: string; replacedCount: number };
+  if (lang === 'html') {
+    converted = transformHtmlUniversal(source, 'to-vi');
+  } else if (lang === 'css') {
+    let count = 0;
+    const code = chuyenKhoiCss(source, 'to-vi', () => {
+      count += 1;
+    });
+    converted = { code, replacedCount: count };
+  } else {
+    converted = transformCodeTokens(source, lang, 'to-vi');
+  }
+  return {
+    code: converted.code,
+    lang,
+    direction: 'to-vi',
+    replacedCount: converted.replacedCount,
+    lineCount: source.split('\n').length,
+  };
+}
+
+/**
+ * Chuyển ngược mã Tiếng Việt có dấu về đúng mã gốc ban đầu (song ánh 1-1).
+ * Dùng khi bấm Chạy hoặc khi người dùng sửa trực tiếp ở chế độ Tiếng Việt.
+ */
+export function chuyenVeMaGoc(
+  viSource: string,
+  lang: UniversalLang
+): UniversalTransformResult {
+  let converted: { code: string; replacedCount: number };
+  if (lang === 'html') {
+    converted = transformHtmlUniversal(viSource, 'to-orig');
+  } else if (lang === 'css') {
+    let count = 0;
+    const code = chuyenKhoiCss(viSource, 'to-orig', () => {
+      count += 1;
+    });
+    converted = { code, replacedCount: count };
+  } else {
+    converted = transformCodeTokens(viSource, lang, 'to-orig');
+  }
+  return {
+    code: converted.code,
+    lang,
+    direction: 'to-orig',
+    replacedCount: converted.replacedCount,
+    lineCount: viSource.split('\n').length,
+  };
+}

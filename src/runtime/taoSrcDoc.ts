@@ -1,0 +1,221 @@
+export interface RuntimeBridgeMessage {
+  source: 'vietcode-sandbox';
+  runId: string;
+  level: 'log' | 'warn' | 'error' | 'info';
+  message: string;
+  vnLine?: number;
+}
+
+/**
+ * Tạo đoạn script cầu nối ghi đè console.log/warn/error và window.onerror,
+ * đồng thời tính lại số dòng tương ứng bên mã tiếng Việt (trừ dòng offset của phần wrapper).
+ */
+function taoBridgeScript(runId: string, scriptLineOffset: number): string {
+  const safeRunId = JSON.stringify(runId);
+  return `<script>
+(function() {
+  var RUN_ID = ${safeRunId};
+  var LINE_OFFSET = ${scriptLineOffset};
+  var MAX_TOTAL = 250;
+  var WINDOW_MS = 250;
+  var MAX_PER_WINDOW = 60;
+  var totalSent = 0;
+  var windowStart = Date.now();
+  var windowSent = 0;
+  var warnedTotal = false;
+  var warnedBurst = false;
+
+  function dinhDang(giaTri) {
+    if (giaTri === null) return "null";
+    if (giaTri === undefined) return "undefined";
+    if (typeof giaTri === "string") return giaTri;
+    if (giaTri instanceof Error) return giaTri.name + ": " + giaTri.message;
+    try {
+      return JSON.stringify(giaTri, null, 2);
+    } catch (e) {
+      return String(giaTri);
+    }
+  }
+
+  function guiTho(level, text, line) {
+    var payload = {
+      source: "vietcode-sandbox",
+      runId: RUN_ID,
+      level: level,
+      message: text,
+    };
+    if (typeof line === "number" && line > 0) {
+      payload.vnLine = line;
+    }
+    try {
+      parent.postMessage(payload, "*");
+    } catch (e) {}
+  }
+
+  function gui(level, args, line) {
+    var now = Date.now();
+    if (now - windowStart > WINDOW_MS) {
+      windowStart = now;
+      windowSent = 0;
+      warnedBurst = false;
+    }
+    if (totalSent >= MAX_TOTAL) {
+      if (!warnedTotal) {
+        warnedTotal = true;
+        guiTho("warn", "Đã chặn thêm log sau " + MAX_TOTAL + " dòng để tránh treo trình duyệt (nghi vòng lặp vô hạn). Bấm Dừng để hủy chạy.");
+      }
+      return;
+    }
+    if (level !== "error" && windowSent >= MAX_PER_WINDOW) {
+      if (!warnedBurst) {
+        warnedBurst = true;
+        guiTho("warn", "Mã đang in quá nhanh, tạm giới hạn bớt log để giữ giao diện mượt.");
+      }
+      return;
+    }
+    var parts = [];
+    for (var i = 0; i < args.length; i++) {
+      parts.push(dinhDang(args[i]));
+    }
+    totalSent += 1;
+    windowSent += 1;
+    guiTho(level, parts.join(" "), line);
+  }
+
+  function tachSoDongTuStack(stack) {
+    if (!stack || typeof stack !== "string") return undefined;
+    var match = stack.match(/<anonymous>:(\\d+):(\\d+)/) || stack.match(/about:srcdoc:(\\d+):(\\d+)/);
+    if (!match) return undefined;
+    var raw = parseInt(match[1], 10);
+    if (isNaN(raw)) return undefined;
+    var mapped = raw - LINE_OFFSET;
+    return mapped >= 1 ? mapped : undefined;
+  }
+
+  ["log", "warn", "error", "info"].forEach(function(lv) {
+    var goc = console[lv];
+    console[lv] = function() {
+      gui(lv, arguments);
+      if (goc) {
+        try { goc.apply(console, arguments); } catch (e) {}
+      }
+    };
+  });
+
+  window.addEventListener("error", function(ev) {
+    var rawLine = ev && typeof ev.lineno === "number" ? ev.lineno : 0;
+    var mapped = rawLine > 0 ? rawLine - LINE_OFFSET : undefined;
+    if (ev && ev.error && ev.error.stack && (!mapped || mapped < 1)) {
+      mapped = tachSoDongTuStack(ev.error.stack);
+    }
+    var msg = (ev && ev.message) ? ev.message : "Lỗi thực thi không xác định";
+    gui("error", [msg], mapped && mapped >= 1 ? mapped : undefined);
+  });
+
+  window.addEventListener("unhandledrejection", function(ev) {
+    var reason = ev && ev.reason;
+    var line = reason && reason.stack ? tachSoDongTuStack(reason.stack) : undefined;
+    gui("error", ["Promise bị từ chối:", reason], line);
+  });
+})();
+</script>`;
+}
+
+/**
+ * Tạo nội dung srcDoc an toàn cho <iframe sandbox="allow-scripts"> khi chạy JavaScript thuần.
+ * Đảm bảo mã nguồn người dùng bắt đầu ở số dòng đã biết chính xác để map lỗi 1-1.
+ */
+export function taoSrcDocJavaScript(transpiledJs: string, runId: string): string {
+  // Đếm chính xác số dòng trước khi chèn mã người dùng
+  const bridge = taoBridgeScript(runId, 0);
+  const escapedCode = transpiledJs.replace(/<\/script>/gi, '<\\/script>');
+
+  const headAndBodyPrefix = [
+    '<!doctype html>',
+    '<html lang="vi">',
+    '<head>',
+    '<meta charset="UTF-8" />',
+    '<style>',
+    'body{margin:0;padding:24px;background:#14151a;color:#e2e8f0;font-family:ui-sans-serif,system-ui,sans-serif;}',
+    '.hop{max-width:520px;margin:0 auto;border:1px solid #2e323e;border-radius:10px;background:#1b1d24;padding:20px;}',
+    'h1{margin:0 0 8px;font-size:15px;font-weight:600;color:#f8fafc;}',
+    'p{margin:0;font-size:13px;line-height:1.6;color:#94a3b8;}',
+    'pre{margin:14px 0 0;padding:12px;border-radius:8px;background:#111217;border:1px solid #262a34;color:#a7f3d0;font-size:12px;line-height:1.55;overflow:auto;white-space:pre-wrap;}',
+    '</style>',
+    bridge,
+    '</head>',
+    '<body>',
+    '<div class="hop">',
+    '<h1>Đã chạy mã JavaScript</h1>',
+    '<p>Kết quả <code>in_ra(...)</code> và lỗi thực thi được gửi trực tiếp xuống khung Terminal bên dưới.</p>',
+    '<pre id="vc-out">Đang thực thi...</pre>',
+    '</div>',
+    '<script>',
+    'var __vcLines = [];',
+    'var __vcLogGoc = console.log;',
+    'console.log = function(){ if (__vcLines.length < 250) { var s = Array.prototype.map.call(arguments, function(a){ return typeof a === "object" ? JSON.stringify(a) : String(a); }).join(" "); __vcLines.push(s); var el = document.getElementById("vc-out"); if (el) el.textContent = __vcLines.join("\\n"); } else if (__vcLines.length === 250) { __vcLines.push("... (đã dừng hiển thị thêm sau 250 dòng)"); var elCap = document.getElementById("vc-out"); if (elCap) elCap.textContent = __vcLines.join("\\n"); } __vcLogGoc.apply(console, arguments); };',
+    'try {',
+    '/*__VC_START__*/',
+  ].join('\n');
+
+  const lineOffset = headAndBodyPrefix.split('\n').length;
+  // Tính lại offset chuẩn vì bridge script nằm bên trong nhiều dòng
+  const fixedPrefix = headAndBodyPrefix;
+  const finalBridge = taoBridgeScript(runId, lineOffset);
+
+  const prefixWithFinalOffset = fixedPrefix.replace(bridge, finalBridge);
+  const exactOffset = prefixWithFinalOffset.split('\n').length;
+
+  // Chèn lại script thực thi với offset chính xác tới từng dòng
+  const scriptBlock = [
+    escapedCode,
+    '} catch (__vcErr) {',
+    '  var __vcLine;',
+    '  if (__vcErr && __vcErr.stack) {',
+    '    var __m = String(__vcErr.stack).match(/about:srcdoc:(\\d+):/) || String(__vcErr.stack).match(/<anonymous>:(\\d+):/);',
+    `    if (__m) { var __raw = parseInt(__m[1], 10); if (!isNaN(__raw) && __raw - ${exactOffset} >= 1) __vcLine = __raw - ${exactOffset}; }`,
+    '  }',
+    '  parent.postMessage({ source: "vietcode-sandbox", runId: ' +
+      JSON.stringify(runId) +
+      ', level: "error", message: (__vcErr && __vcErr.name ? __vcErr.name + ": " : "") + (__vcErr && __vcErr.message ? __vcErr.message : String(__vcErr)), vnLine: __vcLine }, "*");',
+    '  var __el = document.getElementById("vc-out"); if (__el) { __el.style.color = "#fca5a5"; __el.textContent = "Lỗi: " + (__vcErr && __vcErr.message ? __vcErr.message : String(__vcErr)); }',
+    '}',
+    'if (__vcLines.length === 0) { var __el2 = document.getElementById("vc-out"); if (__el2 && __el2.textContent === "Đang thực thi...") __el2.textContent = "(Không có dữ liệu in_ra)"; }',
+    '</script>',
+    '</body>',
+    '</html>',
+  ].join('\n');
+
+  return prefixWithFinalOffset + '\n' + scriptBlock;
+}
+
+/**
+ * Tạo srcDoc cho file HTML/JS: chèn bridge script vào đầu <head> hoặc tài liệu
+ * và tính toán độ lệch dòng để báo lỗi trong <script> khớp gần sát mã tiếng Việt.
+ */
+export function taoSrcDocHtml(transpiledHtml: string, runId: string): string {
+  // Tìm xem bridge có thêm bao nhiêu dòng so với mã gốc khi chèn vào <head>
+  const bridgeSingleLine = taoBridgeScript(runId, 0).replace(/\n+/g, ' ');
+  // Chèn trên cùng 1 dòng với thẻ <head> để giữ NGUYÊN 100% số dòng gốc của HTML!
+  if (/<head\b[^>]*>/i.test(transpiledHtml)) {
+    return transpiledHtml.replace(/<head\b[^>]*>/i, (match) => `${match}${bridgeSingleLine}`);
+  }
+  if (/<html\b[^>]*>/i.test(transpiledHtml)) {
+    return transpiledHtml.replace(
+      /<html\b[^>]*>/i,
+      (match) => `${match}<head>${bridgeSingleLine}</head>`
+    );
+  }
+  return `${bridgeSingleLine}${transpiledHtml}`;
+}
+
+/**
+ * Trích xuất số dòng từ lỗi Python traceback của Pyodide (ví dụ: File "<exec>", line 12).
+ */
+export function tachSoDongLoiPython(tracebackText: string): number | undefined {
+  const matches = [...tracebackText.matchAll(/File "<exec>", line (\d+)/g)];
+  if (matches.length === 0) return undefined;
+  const last = matches[matches.length - 1];
+  const parsed = parseInt(last[1], 10);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "VietCode PWA",
+  "description": "Trình soạn thảo mã nguồn bằng tiếng Việt có dấu chạy hoàn toàn trên trình duyệt, tự động chuyển mã sang JavaScript, HTML/JS và Python kèm Live Preview và hỗ trợ offline PWA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

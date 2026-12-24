@@ -1,0 +1,394 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  FileCode2,
+  FilePlus2,
+  FileText,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  GitBranch,
+  Pencil,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import type { IdentifierMode, ProjectFile, TargetLang, UniversalLang } from '../types';
+
+interface ExplorerPanelProps {
+  files: ProjectFile[];
+  activeFileId: string;
+  identifierMode: IdentifierMode;
+  onSelectFile: (id: string) => void;
+  onCreateFile: (name: string, folder: string) => void;
+  onRenameFile: (id: string, newName: string) => void;
+  onRequestDeleteFile: (file: ProjectFile) => void;
+  onImportFiles: (files: File[]) => void;
+  onOpenGitHub: () => void;
+  onIdentifierModeChange: (mode: IdentifierMode) => void;
+}
+
+function layBieuTuongFile(lang: TargetLang, universalLang?: UniversalLang) {
+  if (lang === 'rust' || universalLang === 'rust') {
+    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-orange-300" aria-hidden="true" />;
+  }
+  if (lang === 'c' || lang === 'cpp' || universalLang === 'c' || universalLang === 'cpp') {
+    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />;
+  }
+  if (universalLang === 'typescript') {
+    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />;
+  }
+  if (lang === 'python' || universalLang === 'python') {
+    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />;
+  }
+  if (universalLang === 'css') {
+    return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />;
+  }
+  if (lang === 'html' || universalLang === 'html') {
+    return <FileText className="h-3.5 w-3.5 shrink-0 text-orange-400" aria-hidden="true" />;
+  }
+  return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />;
+}
+
+/**
+ * Cột quản lý tệp ảo (CRUD lưu tự động trong IndexedDB) và nhập/xuất ZIP.
+ */
+export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
+  files,
+  activeFileId,
+  identifierMode,
+  onSelectFile,
+  onCreateFile,
+  onRenameFile,
+  onRequestDeleteFile,
+  onImportFiles,
+  onOpenGitHub,
+  onIdentifierModeChange,
+}) => {
+  const [creatingMode, setCreatingMode] = useState<'file' | 'folder' | null>(null);
+  const [newName, setNewName] = useState('');
+  const [activeFolder, setActiveFolder] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
+  const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const grouped = useMemo(() => {
+    const folders = new Map<string, ProjectFile[]>();
+    const rootFiles: ProjectFile[] = [];
+
+    const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    for (const file of sorted) {
+      const cleanFolder = file.folder.trim().replace(/^\/+|\/+$/g, '');
+      if (!cleanFolder) {
+        rootFiles.push(file);
+      } else {
+        const list = folders.get(cleanFolder) ?? [];
+        list.push(file);
+        folders.set(cleanFolder, list);
+      }
+    }
+
+    return {
+      rootFiles,
+      folders: Array.from(folders.entries()).sort((a, b) => a[0].localeCompare(b[0], 'vi')),
+    };
+  }, [files]);
+
+  const handleSubmitCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newName.trim().replace(/^\/+|\/+$/g, '');
+    if (!cleaned) return;
+
+    if (creatingMode === 'folder') {
+      onCreateFile('chinh.vn', cleaned);
+      setActiveFolder(cleaned);
+    } else {
+      onCreateFile(cleaned, activeFolder);
+    }
+
+    setNewName('');
+    setCreatingMode(null);
+  };
+
+  const handleSubmitRename = (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    const cleaned = editingName.trim();
+    if (cleaned) {
+      onRenameFile(id, cleaned);
+    }
+    setEditingId(null);
+    setEditingName('');
+  };
+
+  const renderFileRow = (file: ProjectFile, indented = false) => {
+    const isActive = file.id === activeFileId;
+    const isEditing = editingId === file.id;
+
+    return (
+      <div
+        key={file.id}
+        className={`group flex items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors ${
+          indented ? 'ml-4' : ''
+        } ${
+          isActive
+            ? 'bg-[#252b3b] text-gray-100'
+            : 'text-gray-300 hover:bg-[#20232d] hover:text-gray-100'
+        }`}
+      >
+        {isEditing ? (
+          <form onSubmit={(e) => handleSubmitRename(e, file.id)} className="flex flex-1 items-center gap-1">
+            {layBieuTuongFile(file.targetLang, file.universalLang)}
+            <input
+              type="text"
+              autoFocus
+              aria-label="Tên tệp mới"
+              value={editingName}
+              onChange={(e) => setEditingName(e.target.value)}
+              onBlur={() => {
+                setEditingId(null);
+                setEditingName('');
+              }}
+              className="w-full rounded border border-blue-500 bg-[#14151a] px-1.5 py-0.5 text-xs text-gray-100 focus:outline-none"
+            />
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onSelectFile(file.id)}
+            className="flex flex-1 items-center gap-2 min-w-0 text-left focus-visible:outline-2 focus-visible:outline-blue-500 rounded"
+          >
+            {layBieuTuongFile(file.targetLang, file.universalLang)}
+            <span className="truncate">{file.name}</span>
+          </button>
+        )}
+
+        {!isEditing && (
+          <div className="flex items-center gap-0.5 opacity-80 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(file.id);
+                setEditingName(file.name);
+              }}
+              aria-label={`Đổi tên ${file.name}`}
+              title="Đổi tên"
+              className="rounded p-1 text-gray-400 hover:bg-[#2f3546] hover:text-gray-100"
+            >
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onRequestDeleteFile(file)}
+              aria-label={`Xóa ${file.name}`}
+              title="Xóa tệp"
+              className="rounded p-1 text-gray-400 hover:bg-rose-950/60 hover:text-rose-300"
+            >
+              <Trash2 className="h-3 w-3" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Thanh hành động Explorer */}
+      <div className="flex items-center justify-between border-b border-[#262a35] px-3 py-2">
+        <span className="text-xs font-medium text-gray-400">
+          Dự án <span aria-hidden="true">·</span>{' '}
+          <span className="tabular-nums">{files.length}</span> tệp
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setCreatingMode('file');
+              setNewName('');
+            }}
+            aria-label="Tạo tệp mới"
+            title="Tạo tệp mới"
+            className="rounded p-1 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100"
+          >
+            <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCreatingMode('folder');
+              setNewName('');
+            }}
+            aria-label="Tạo thư mục mới"
+            title="Tạo thư mục mới"
+            className="rounded p-1 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100"
+          >
+            <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenGitHub}
+            aria-label="Mở dự án GitHub hoặc nạp mẫu Rust, C, C++"
+            title="Mở repo GitHub / Mẫu đa ngôn ngữ"
+            className="rounded p-1 text-blue-400 transition-colors hover:bg-[#262a35] hover:text-blue-300"
+          >
+            <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Tải tệp hoặc file ZIP từ thiết bị"
+            title="Tải tệp hoặc ZIP (HTML, CSS, JS, Python, ZIP...)"
+            className="rounded p-1 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            data-testid="upload-files-input"
+            className="hidden"
+            onChange={(e) => {
+              const selected = e.target.files ? Array.from(e.target.files) : [];
+              if (selected.length > 0) onImportFiles(selected);
+              e.target.value = '';
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Form tạo nhanh tệp / thư mục */}
+      {creatingMode && (
+        <form onSubmit={handleSubmitCreate} className="border-b border-[#262a35] bg-[#16181f] p-2.5">
+          <label className="mb-1 block text-[11px] text-gray-400" htmlFor="new-entry-input">
+            {creatingMode === 'folder'
+              ? 'Tên thư mục mới (tự tạo tệp chinh.vn bên trong):'
+              : `Tên tệp mới${activeFolder ? ` trong ${activeFolder}/` : ''} (.vn, .py.vn, .html.vn):`}
+          </label>
+          <div className="flex items-center gap-1.5">
+            <input
+              id="new-entry-input"
+              type="text"
+              autoFocus
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder={creatingMode === 'folder' ? 'bai_tap_1' : 'thu_nghiem.vn'}
+              className="min-w-0 flex-1 rounded border border-[#323745] bg-[#14151a] px-2 py-1 text-xs text-gray-100 focus:border-blue-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-500 whitespace-nowrap shrink-0"
+            >
+              Tạo
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCreatingMode(null);
+                setNewName('');
+              }}
+              className="rounded border border-[#323745] px-2 py-1 text-xs text-gray-300 hover:bg-[#242731] whitespace-nowrap shrink-0"
+            >
+              Hủy
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Cây thư mục và tệp */}
+      <nav aria-label="Danh sách tệp dự án" className="flex-1 overflow-y-auto p-2 space-y-0.5">
+        {grouped.folders.map(([folderName, folderFiles]) => {
+          const isCollapsed = Boolean(collapsedFolders[folderName]);
+          return (
+            <div key={folderName} className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveFolder(folderName);
+                  setCollapsedFolders((prev) => ({ ...prev, [folderName]: !prev[folderName] }));
+                }}
+                aria-expanded={!isCollapsed}
+                className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
+                  activeFolder === folderName
+                    ? 'text-gray-100 hover:bg-[#20232d]'
+                    : 'text-gray-300 hover:bg-[#20232d]'
+                }`}
+              >
+                {isCollapsed ? (
+                  <Folder className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />
+                ) : (
+                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />
+                )}
+                <span className="truncate">{folderName}</span>
+                <span className="ml-auto text-[11px] tabular-nums text-gray-500">
+                  {folderFiles.length}
+                </span>
+              </button>
+              {!isCollapsed && folderFiles.map((f) => renderFileRow(f, true))}
+            </div>
+          );
+        })}
+
+        {grouped.rootFiles.length > 0 && (
+          <div className="space-y-0.5">
+            {activeFolder && grouped.folders.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveFolder('')}
+                className="px-2 pt-2 pb-1 text-[11px] text-gray-500 hover:text-gray-300"
+              >
+                Thư mục gốc
+              </button>
+            )}
+            {grouped.rootFiles.map((f) => renderFileRow(f, false))}
+          </div>
+        )}
+
+        {files.length === 0 && (
+          <div className="space-y-2.5 p-4 text-center text-xs text-gray-400">
+            <p>Chưa có tệp nào. Tạo tệp mới hoặc tải tệp lẻ / file ZIP từ thiết bị.</p>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-100 hover:bg-[#2e3240]"
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Tải tệp / ZIP</span>
+            </button>
+          </div>
+        )}
+      </nav>
+
+      {/* Công tắc tên biến tiếng Việt cho màn hình nhỏ (mobile/tablet) */}
+      <div className="border-t border-[#262a35] p-3 md:hidden">
+        <p className="mb-2 text-xs text-gray-400">Chế độ tên biến tiếng Việt</p>
+        <div className="flex items-center rounded-md border border-[#323745] bg-[#14151a] p-0.5">
+          <button
+            type="button"
+            onClick={() => onIdentifierModeChange('khong_dau')}
+            aria-pressed={identifierMode === 'khong_dau'}
+            className={`flex-1 rounded py-1.5 text-xs font-medium ${
+              identifierMode === 'khong_dau' ? 'bg-[#2a3142] text-blue-300' : 'text-gray-400'
+            }`}
+          >
+            Không dấu
+          </button>
+          <button
+            type="button"
+            onClick={() => onIdentifierModeChange('giu_unicode')}
+            aria-pressed={identifierMode === 'giu_unicode'}
+            className={`flex-1 rounded py-1.5 text-xs font-medium ${
+              identifierMode === 'giu_unicode' ? 'bg-[#2a3142] text-blue-300' : 'text-gray-400'
+            }`}
+          >
+            Giữ Unicode
+          </button>
+        </div>
+      </div>
+
+      {/* Ghi chú lưu trữ cục bộ */}
+      <div className="border-t border-[#262a35] px-3 py-2 text-[11px] text-gray-500">
+        Tự lưu cục bộ trên trình duyệt (IndexedDB)
+      </div>
+    </div>
+  );
+};
