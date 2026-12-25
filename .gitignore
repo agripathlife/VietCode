@@ -1,8 +1,16 @@
 node_modules/
 build/
 dist/
+dev-dist/
 coverage/
+src-tauri/target/
+src-tauri/gen/
+.playwright-cli/
 .DS_Store
+Thumbs.db
+desktop.ini
 *.log
+*.local
 .env*
 !.env.example
+
