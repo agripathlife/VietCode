@@ -13,7 +13,11 @@ import {
 import type { ProjectFile } from '../types';
 import {
   KHOA_CORS_PROXY_STORAGE,
+  URL_CAU_NOI_LOCAL_MAC_DINH,
   chuanHoaUrlWebsite,
+  kiemTraCauNoiLocal,
+  laProxyNoiBo,
+  layCorsProxyMacDinh,
   nhapWebsiteTuUrl,
   taoDuAnTuHtml,
   type LoiNhapWebsite,
@@ -44,16 +48,23 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<ImportTab>('url');
   const [urlInput, setUrlInput] = useState('');
+  const envDefaultProxy = layCorsProxyMacDinh();
   const [proxyInput, setProxyInput] = useState<string>(() => {
-    if (typeof window === 'undefined') return '';
+    if (typeof window === 'undefined') return envDefaultProxy;
     try {
-      return window.localStorage.getItem(KHOA_CORS_PROXY_STORAGE) ?? '';
+      return window.localStorage.getItem(KHOA_CORS_PROXY_STORAGE) ?? envDefaultProxy;
     } catch {
-      return '';
+      return envDefaultProxy;
     }
   });
   const [showProxySettings, setShowProxySettings] = useState(false);
   const [autoRunPreview, setAutoRunPreview] = useState(true);
+  const [stripHmr, setStripHmr] = useState(true);
+  const [bridgeStatus, setBridgeStatus] = useState<{
+    checking: boolean;
+    ok?: boolean;
+    message?: string;
+  }>({ checking: false });
 
   const [pastedHtml, setPastedHtml] = useState('');
   const [baseUrlForFallback, setBaseUrlForFallback] = useState('');
@@ -100,7 +111,7 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
     setGeneralError('');
   };
 
-  const handleImportFromUrl = async (preferProxy = false) => {
+  const handleImportFromUrl = async (preferProxy = false, proxyOverride?: string) => {
     if (loading) return;
     resetErrors();
 
@@ -123,8 +134,9 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
 
     try {
       const result = await nhapWebsiteTuUrl(urlInput, {
-        proxyTemplate: proxyInput,
+        proxyTemplate: proxyOverride ?? proxyInput,
         preferProxy,
+        stripHmr,
         signal: controller.signal,
         onProgress: (p) => setProgress(p),
       });
@@ -163,6 +175,7 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
         folderName: baseUrlForFallback.trim() ? undefined : 'web_dan_html',
         entryFileName: fallbackFileName.trim() || 'index.html',
         fetchAssets: false,
+        stripHmr,
       });
       onImportFiles(result.files, result.summary, result.folderName, autoRunPreview);
       onClose();
@@ -191,6 +204,7 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
         folderName: baseUrlForFallback.trim() ? undefined : 'web_tep_html',
         entryFileName: file.name || 'index.html',
         fetchAssets: false,
+        stripHmr,
       });
       onImportFiles(result.files, result.summary, result.folderName, autoRunPreview);
       onClose();
@@ -208,6 +222,23 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
       return;
     }
     window.setTimeout(() => proxyInputRef.current?.focus(), 60);
+  };
+
+  const handleCheckBridge = async (targetProxy?: string) => {
+    const candidate = (targetProxy ?? proxyInput).trim() || URL_CAU_NOI_LOCAL_MAC_DINH;
+    setBridgeStatus({ checking: true });
+    const res = await kiemTraCauNoiLocal(candidate);
+    setBridgeStatus({ checking: false, ok: res.ok, message: res.message });
+    return res;
+  };
+
+  const handleUseLocalBridge = async (retryImmediately: boolean) => {
+    setShowProxySettings(true);
+    setProxyInput(URL_CAU_NOI_LOCAL_MAC_DINH);
+    const status = await handleCheckBridge(URL_CAU_NOI_LOCAL_MAC_DINH);
+    if (status.ok && retryImmediately && chuanHoaUrlWebsite(urlInput)) {
+      await handleImportFromUrl(true, URL_CAU_NOI_LOCAL_MAC_DINH);
+    }
   };
 
   const switchToPasteFallback = () => {
@@ -301,9 +332,9 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
           {activeTab === 'url' && (
             <div className="space-y-3.5">
               <p className="text-xs leading-relaxed text-gray-400">
-                Nhập địa chỉ web công khai để tải HTML, tách tài nguyên CSS / JS / SVG cùng nguồn,
-                chuẩn hóa đường dẫn tương đối và mở ngay ở chế độ{' '}
-                <strong className="text-gray-200">Tiếng Việt</strong>.
+                Nhập địa chỉ web và bấm <strong className="text-gray-200">Nhập &amp; Chạy</strong>:
+                hệ thống tự tải HTML/tài nguyên cùng nguồn, gỡ overlay HMR/dev &amp; meta CSP, mở mã{' '}
+                <strong className="text-gray-200">Tiếng Việt</strong> và chạy Live Preview ngay.
               </p>
 
               <form
@@ -337,9 +368,10 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
                 ) : (
                   <button
                     type="submit"
+                    data-testid="url-import-submit-btn"
                     className="flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-cyan-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-cyan-500"
                   >
-                    <span>Nhập trang</span>
+                    <span>Nhập &amp; Chạy</span>
                   </button>
                 )}
               </form>
@@ -400,13 +432,25 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      data-testid="use-local-bridge-error-btn"
+                      onClick={() => void handleUseLocalBridge(true)}
+                      className="rounded border border-cyan-400/45 bg-cyan-500/20 px-2.5 py-1 text-[11px] font-medium text-cyan-100 hover:bg-cyan-500/30"
+                    >
+                      Dùng Cầu nối local
+                    </button>
                     {errorInfo.canTryProxy && (
                       <button
                         type="button"
                         onClick={handleTryProxyAction}
                         className="rounded border border-amber-400/40 bg-amber-500/20 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-500/30"
                       >
-                        {proxyInput.trim() ? 'Thử lại bằng CORS Proxy' : 'Cấu hình CORS Proxy'}
+                        {proxyInput.trim()
+                          ? laProxyNoiBo(proxyInput)
+                            ? 'Thử lại qua Cầu nối local'
+                            : 'Thử lại bằng CORS Proxy'
+                          : 'Cấu hình Cầu nối / Proxy'}
                       </button>
                     )}
                     <button
@@ -430,7 +474,7 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
                 </div>
               )}
 
-              {/* Cấu hình CORS Proxy tùy chọn */}
+              {/* Cấu hình Cầu nối localhost / CORS Proxy tùy chọn */}
               <div className="rounded-md border border-[#2a2e39] bg-[#16181f]">
                 <button
                   type="button"
@@ -439,32 +483,84 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
                 >
                   <span className="flex items-center gap-1.5">
                     <Settings2 className="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
-                    <span>Cấu hình CORS Proxy (tùy chọn)</span>
+                    <span>Cầu nối localhost / CORS Proxy (tùy chọn)</span>
                   </span>
                   <span className="text-gray-500">
-                    {proxyInput.trim() ? 'Đã cấu hình' : showProxySettings ? 'Ẩn' : 'Mở'}
+                    {proxyInput.trim()
+                      ? laProxyNoiBo(proxyInput)
+                        ? 'Cầu nối local'
+                        : 'Đã cấu hình'
+                      : showProxySettings
+                        ? 'Ẩn'
+                        : 'Mở'}
                   </span>
                 </button>
                 {showProxySettings && (
-                  <div className="space-y-2 border-t border-[#262a35] px-3 py-2.5">
+                  <div className="space-y-2.5 border-t border-[#262a35] px-3 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-gray-300">
+                        Không muốn phụ thuộc proxy ngoài? Chạy{' '}
+                        <code className="rounded bg-[#14151a] px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                          npm run bridge
+                        </code>
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="use-local-bridge-btn"
+                          onClick={() => void handleUseLocalBridge(false)}
+                          className="rounded border border-cyan-500/40 bg-cyan-950/35 px-2 py-1 text-[10px] font-medium text-cyan-200 hover:bg-cyan-900/45"
+                        >
+                          Dùng Cầu nối local
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="check-local-bridge-btn"
+                          disabled={bridgeStatus.checking}
+                          onClick={() => void handleCheckBridge()}
+                          className="rounded border border-[#3a4052] bg-[#242836] px-2 py-1 text-[10px] font-medium text-gray-200 hover:bg-[#2f3547] disabled:opacity-50"
+                        >
+                          {bridgeStatus.checking ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {bridgeStatus.message && (
+                      <div
+                        data-testid="local-bridge-status"
+                        className={`rounded border px-2.5 py-1.5 text-[10px] leading-snug ${
+                          bridgeStatus.ok
+                            ? 'border-emerald-500/35 bg-emerald-950/30 text-emerald-200'
+                            : 'border-amber-500/35 bg-amber-950/25 text-amber-200'
+                        }`}
+                      >
+                        {bridgeStatus.message}
+                      </div>
+                    )}
+
                     <label htmlFor="cors-proxy-input" className="block text-[11px] text-gray-400">
-                      Mẫu URL proxy (hỗ trợ <code className="text-cyan-300">{'{url}'}</code> hoặc
-                      nối tham số cuối URL, tự lưu trên máy bạn):
+                      Mẫu URL cầu nối / proxy (hỗ trợ <code className="text-cyan-300">{'{url}'}</code>{' '}
+                      hoặc nối tham số cuối URL, tự lưu trên máy bạn):
                     </label>
                     <input
                       ref={proxyInputRef}
                       id="cors-proxy-input"
                       type="text"
                       value={proxyInput}
-                      onChange={(e) => setProxyInput(e.target.value)}
-                      placeholder="vd: https://proxy-cua-ban.workers.dev/?url={url}"
+                      onChange={(e) => {
+                        setProxyInput(e.target.value);
+                        setBridgeStatus({ checking: false });
+                      }}
+                      placeholder="vd: http://127.0.0.1:4321/?url={url}"
                       className="w-full rounded border border-[#323745] bg-[#14151a] px-2.5 py-1.5 font-mono text-[11px] text-gray-100 placeholder:text-gray-500 focus:border-cyan-500 focus:outline-none"
                     />
                     <p className="flex items-start gap-1.5 text-[10px] leading-snug text-gray-500">
                       <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-500" aria-hidden="true" />
                       <span>
-                        VietCode không tự gửi URL của bạn qua proxy bên thứ ba khi chưa cấu hình,
-                        và không bao giờ chuyển tiếp địa chỉ nội bộ (localhost / IP mạng LAN).
+                        {envDefaultProxy
+                          ? 'Đã có URL relay mặc định từ biến VITE_CORS_PROXY_URL. '
+                          : 'VietCode không tự gửi URL của bạn qua proxy bên thứ ba khi chưa cấu hình. '}
+                        Địa chỉ nội bộ (localhost / IP LAN) chỉ được chuyển tiếp khi bạn dùng Cầu nối localhost trên chính máy mình.
                       </span>
                     </p>
                   </div>
@@ -533,7 +629,7 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
                   className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
                 >
                   {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                  <span>Phân tích & Nhập</span>
+                  <span>Nhập &amp; Chạy</span>
                 </button>
               </div>
             </form>
@@ -593,16 +689,27 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
             </div>
           )}
 
-          {/* Tùy chọn mở Live Preview sau khi nhập */}
-          <label className="flex cursor-pointer items-center gap-2 border-t border-[#262a35] pt-3 text-xs text-gray-300">
-            <input
-              type="checkbox"
-              checked={autoRunPreview}
-              onChange={(e) => setAutoRunPreview(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-gray-600 bg-[#14151a] text-cyan-500 focus:ring-cyan-500"
-            />
-            <span>Tự động mở Live Preview sau khi nhập xong</span>
-          </label>
+          {/* Tùy chọn tự làm sạch HMR & chạy Live Preview ngay */}
+          <div className="space-y-2 border-t border-[#262a35] pt-3">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-300">
+              <input
+                type="checkbox"
+                checked={stripHmr}
+                onChange={(e) => setStripHmr(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-gray-600 bg-[#14151a] text-cyan-500 focus:ring-cyan-500"
+              />
+              <span>Tự động gỡ overlay HMR / dev &amp; thẻ meta CSP</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-300">
+              <input
+                type="checkbox"
+                checked={autoRunPreview}
+                onChange={(e) => setAutoRunPreview(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-gray-600 bg-[#14151a] text-cyan-500 focus:ring-cyan-500"
+              />
+              <span>Tự động mở Live Preview ngay sau khi nhập xong</span>
+            </label>
+          </div>
         </div>
       </div>
     </div>

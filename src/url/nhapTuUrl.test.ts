@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  URL_CAU_NOI_LOCAL_MAC_DINH,
   chuanHoaProxyTemplate,
   chuanHoaUrlTrongCss,
   chuanHoaUrlWebsite,
   laDiaChiNoiBo,
+  laProxyNoiBo,
+  laTaiNguyenHmr,
+  lamSachOverlayHmrVaCsp,
   lamSachTenTep,
   phanTichVaChuanHoaHtmlTuUrl,
   taoDuAnTuHtml,
@@ -35,6 +39,12 @@ test('taoUrlQuaProxy hỗ trợ {url}, nối đuôi và chặn chuyển tiếp U
   );
   assert.equal(taoUrlQuaProxy('http://localhost:3000', 'https://proxy.demo/?url={url}'), null);
   assert.equal(taoUrlQuaProxy('http://127.0.0.1:8080', 'https://proxy.demo/?url={url}'), null);
+  assert.equal(laProxyNoiBo(URL_CAU_NOI_LOCAL_MAC_DINH), true);
+  assert.equal(laProxyNoiBo('https://proxy.demo/?url={url}'), false);
+  assert.equal(
+    taoUrlQuaProxy('http://localhost:5173/', URL_CAU_NOI_LOCAL_MAC_DINH),
+    'http://127.0.0.1:4321/?url=http%3A%2F%2Flocalhost%3A5173%2F'
+  );
   assert.equal(laDiaChiNoiBo(new URL('http://192.168.1.5')), true);
   assert.equal(chuanHoaProxyTemplate('javascript:foo('), null);
 });
@@ -101,3 +111,75 @@ test('taoDuAnTuHtml chế độ Dán HTML giữ nguyên liên kết gốc và t�
   assert.ok(result.files[0].content.includes('href="https://demo.vn/app.css"'));
   assert.ok(result.files[0].content.includes('[VietCode Nhập URL]'));
 });
+
+test('laTaiNguyenHmr nhận diện đúng tài nguyên Vite/Webpack/React Refresh và bỏ qua mã thường', () => {
+  assert.equal(laTaiNguyenHmr('/@vite/client'), true);
+  assert.equal(laTaiNguyenHmr('https://dev.example.com/@react-refresh'), true);
+  assert.equal(laTaiNguyenHmr('/static/js/main.123.hot-update.js'), true);
+  assert.equal(laTaiNguyenHmr('/node_modules/.vite/deps/react.js'), true);
+  assert.equal(laTaiNguyenHmr('/assets/app.js'), false);
+  assert.equal(laTaiNguyenHmr('/css/style.css'), false);
+});
+
+test('lamSachOverlayHmrVaCsp gỡ overlay HMR, div lồng nhau, meta CSP nhưng giữ nguyên nội dung thật', () => {
+  const dirtyHtml = [
+    '<!doctype html>',
+    '<html><head>',
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'">',
+    '<script type="module" src="/@vite/client"></script>',
+    '<script type="module">import RefreshRuntime from "/@react-refresh"; window.__vite_plugin_react_preamble_installed__ = true;</script>',
+    '<link rel="modulepreload" href="/@id/virtual:pwa-register">',
+    '<style id="vite-error-overlay-style">vite-error-overlay { position: fixed; }</style>',
+    '<link rel="stylesheet" href="./style.css">',
+    '</head><body>',
+    '<vite-error-overlay><div>Lỗi giả Vite</div></vite-error-overlay>',
+    '<div id="webpack-dev-server-client-overlay"><div class="inner"><span>Lỗi Webpack</span></div></div>',
+    '<div id="app"><h1>Trang sạch hoàn toàn!</h1><button id="btn">Bấm</button></div>',
+    '<script src="./app.js"></script>',
+    '</body></html>',
+  ].join('\n');
+
+  const cleaned = lamSachOverlayHmrVaCsp(dirtyHtml);
+  assert.ok(cleaned.removedCount >= 6);
+  assert.ok(!cleaned.html.includes('Content-Security-Policy'));
+  assert.ok(!cleaned.html.includes('/@vite/client'));
+  assert.ok(!cleaned.html.includes('RefreshRuntime'));
+  assert.ok(!cleaned.html.includes('/@id/virtual:pwa-register'));
+  assert.ok(!cleaned.html.includes('vite-error-overlay'));
+  assert.ok(!cleaned.html.includes('webpack-dev-server-client-overlay'));
+  assert.ok(!cleaned.html.includes('Lỗi Webpack'));
+
+  // Giữ nguyên phần nội dung và tài nguyên thật của trang
+  assert.ok(cleaned.html.includes('<link rel="stylesheet" href="./style.css">'));
+  assert.ok(cleaned.html.includes('<div id="app"><h1>Trang sạch hoàn toàn!</h1><button id="btn">Bấm</button></div>'));
+  assert.ok(cleaned.html.includes('<script src="./app.js"></script>'));
+});
+
+test('taoDuAnTuHtml tự động gỡ overlay HMR & meta CSP và báo cáo removedOverlays', async () => {
+  const dirtyHtml = [
+    '<!doctype html>',
+    '<html><head>',
+    '<meta http-equiv="Content-Security-Policy" content="script-src \'self\'">',
+    '<script type="module">if (import.meta.hot) { import.meta.hot.accept(); }</script>',
+    '<link rel="stylesheet" href="./style.css">',
+    '</head><body>',
+    '<nextjs-portal>Overlay Next.js</nextjs-portal>',
+    '<h1>Xin chào VietCode</h1>',
+    '</body></html>',
+  ].join('\n');
+
+  const result = await taoDuAnTuHtml(dirtyHtml, {
+    sourceUrl: 'https://hmr-demo.test/',
+    fetchAssets: false,
+  });
+
+  assert.equal(result.ok, true);
+  assert.ok(result.removedOverlays.includes('meta CSP'));
+  assert.ok(result.removedOverlays.includes('<nextjs-portal>'));
+  assert.ok(result.summary.includes('đã gỡ'));
+  assert.ok(!result.files[0].content.includes('import.meta.hot'));
+  assert.ok(!result.files[0].content.includes('Overlay Next.js'));
+  assert.ok(!result.files[0].content.includes('</nextjs-portal>'));
+  assert.ok(result.files[0].content.includes('<h1>Xin chào VietCode</h1>'));
+});
+

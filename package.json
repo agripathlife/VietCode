@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/github/*.test.ts src/runtime/*.test.ts src/storage/*.test.ts src/editor/*.test.ts src/url/*.test.ts src/utils/*.test.ts src/transpiler/*.test.ts src/transpiler/universal/*.test.ts"
+    "test": "tsx --test src/github/*.test.ts src/runtime/*.test.ts src/storage/*.test.ts src/editor/*.test.ts src/url/*.test.ts src/utils/*.test.ts src/transpiler/*.test.ts src/transpiler/universal/*.test.ts",
+    "bridge": "node cau-noi-local/cau-noi.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

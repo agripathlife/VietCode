@@ -41,6 +41,8 @@ jobs:
         run: npm test
 
       - name: Build bản phát hành PWA
+        env:
+          VITE_CORS_PROXY_URL: ${{ vars.VITE_CORS_PROXY_URL }}
         run: npm run build
 
       - name: Tắt Jekyll trên GitHub Pages

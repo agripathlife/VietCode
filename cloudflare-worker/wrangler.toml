@@ -1,0 +1,9 @@
+name = "vietcode-cors-relay"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Khuyến nghị đổi thành domain GitHub Pages thật của bạn để không bị người lạ dùng ké.
+# Ngăn cách nhiều domain bằng dấu phẩy, ví dụ:
+# ALLOWED_ORIGINS = "https://ten-cua-ban.github.io,http://localhost:3000"
+ALLOWED_ORIGINS = "*"

@@ -1,6 +1,7 @@
 import type { ProjectFile, TargetLang, UniversalLang } from '../types';
 
 export const KHOA_CORS_PROXY_STORAGE = 'vietcode_cors_proxy_url_v1';
+export const URL_CAU_NOI_LOCAL_MAC_DINH = 'http://127.0.0.1:4321/?url={url}';
 export const MAX_HTML_BYTES = 1024 * 1024; // 1 MB
 export const MAX_ASSET_BYTES = 512 * 1024; // 512 KB
 export const MAX_ASSET_COUNT = 24;
@@ -19,6 +20,7 @@ export interface KetQuaPhanTichHtml {
   taiNguyenCanTai: TaiNguyenPhatHien[];
   taiNguyenNgoaiNguon: string[];
   taiNguyenAnhGoc: string[];
+  removedOverlays: string[];
   title: string;
 }
 
@@ -38,6 +40,7 @@ export interface KetQuaNhapWebsite {
   usedProxy: boolean;
   downloadedAssets: string[];
   skippedAssets: Array<{ url: string; reason: string }>;
+  removedOverlays: string[];
   summary: string;
 }
 
@@ -108,19 +111,331 @@ export function chuanHoaProxyTemplate(rawProxy: string): string | null {
 }
 
 /**
- * Ghép URL đích vào mẫu CORS proxy đã kiểm tra hợp lệ.
+ * Kiểm tra xem URL proxy/cầu nối có chạy ngay trên loopback của máy người dùng hay không.
+ * Chỉ khi là cầu nối localhost mới được phép chuyển tiếp URL dev server nội bộ (--allow-local).
+ */
+export function laProxyNoiBo(rawProxy: string): boolean {
+  const valid = chuanHoaProxyTemplate(rawProxy);
+  if (!valid) return false;
+  const sample = valid.includes('{url}')
+    ? valid.replace('{url}', encodeURIComponent('https://example.com'))
+    : `${valid}${encodeURIComponent('https://example.com')}`;
+  try {
+    const parsed = new URL(sample);
+    const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Kiểm tra trạng thái hoạt động của Cầu nối localhost thông qua endpoint `/health`.
+ */
+export async function kiemTraCauNoiLocal(
+  rawProxy = URL_CAU_NOI_LOCAL_MAC_DINH
+): Promise<{ ok: boolean; allowLocal?: boolean; message: string }> {
+  const valid = chuanHoaProxyTemplate(rawProxy);
+  if (!valid || !laProxyNoiBo(valid)) {
+    return { ok: false, message: 'Địa chỉ này không phải Cầu nối localhost (127.0.0.1 / localhost).' };
+  }
+  const sample = valid.includes('{url}')
+    ? valid.replace('{url}', encodeURIComponent('https://example.com'))
+    : `${valid}${encodeURIComponent('https://example.com')}`;
+  let healthUrl = 'http://127.0.0.1:4321/health';
+  try {
+    const parsed = new URL(sample);
+    healthUrl = `${parsed.origin}/health`;
+  } catch {
+    return { ok: false, message: 'URL Cầu nối local không hợp lệ.' };
+  }
+
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), 1600);
+  try {
+    const res = await fetch(healthUrl, {
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return { ok: false, message: `Cầu nối phản hồi lỗi HTTP ${res.status}.` };
+    }
+    const data = (await res.json().catch(() => null)) as
+      | { ok?: boolean; service?: string; allowLocal?: boolean }
+      | null;
+    if (data && data.ok) {
+      return {
+        ok: true,
+        allowLocal: Boolean(data.allowLocal),
+        message: data.allowLocal
+          ? 'Cầu nối local đang chạy (hỗ trợ cả web ngoài & dev server localhost).'
+          : 'Cầu nối local đang chạy (sẵn sàng tải web chặn CORS).',
+      };
+    }
+    return { ok: false, message: 'Phản hồi từ cổng này không đúng định dạng VietCode Local Bridge.' };
+  } catch {
+    return {
+      ok: false,
+      message: 'Chưa thấy Cầu nối local hoạt động. Hãy mở terminal và chạy: npm run bridge',
+    };
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
+/**
+ * Ghép URL đích vào mẫu CORS proxy hoặc Cầu nối localhost đã kiểm tra hợp lệ.
+ * Tuyệt đối không chuyển tiếp URL nội bộ sang proxy từ xa bên ngoài.
  */
 export function taoUrlQuaProxy(targetUrl: string, proxyTemplate: string): string | null {
   const validProxy = chuanHoaProxyTemplate(proxyTemplate);
   const validTarget = chuanHoaUrlWebsite(targetUrl);
   if (!validProxy || !validTarget) return null;
-  if (laDiaChiNoiBo(validTarget)) return null;
+  if (laDiaChiNoiBo(validTarget) && !laProxyNoiBo(validProxy)) return null;
 
   const encoded = encodeURIComponent(validTarget.toString());
   if (validProxy.includes('{url}')) {
     return validProxy.replaceAll('{url}', encoded);
   }
   return `${validProxy}${encoded}`;
+}
+
+/**
+ * Đọc cấu hình CORS proxy mặc định từ biến môi trường build-time (`VITE_CORS_PROXY_URL`)
+ * nếu người triển khai tự cấu hình relay riêng (tương thích cả Vite lẫn Node test runner).
+ */
+export function layCorsProxyMacDinh(): string {
+  try {
+    const meta = import.meta as ImportMeta & { env?: Record<string, string | undefined> };
+    const envVal = meta.env?.VITE_CORS_PROXY_URL;
+    return typeof envVal === 'string' ? envVal.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+const HMR_URL_PATTERNS: RegExp[] = [
+  /\/@vite\/client\b/i,
+  /\/@vite\//i,
+  /\/@react-refresh\b/i,
+  /\/@id\//i,
+  /\/node_modules\/\.vite\//i,
+  /vite-plugin-checker/i,
+  /vite-error-overlay/i,
+  /webpack-dev-server/i,
+  /webpack-hot-middleware/i,
+  /\.hot-update\.(?:js|json)\b/i,
+  /sockjs-node/i,
+  /browser-sync/i,
+  /livereload(?:\.min)?\.js\b/i,
+  /\/_next\/webpack-hmr\b/i,
+];
+
+const HMR_INLINE_MARKERS: Array<{ label: string; pattern: RegExp }> = [
+  { label: 'React Refresh preamble', pattern: /\bRefreshRuntime\b|__vite_plugin_react_preamble_installed__/ },
+  { label: 'Vite HMR client', pattern: /\bimport\.meta\.hot\b|\/@vite\/client|vite-error-overlay/ },
+  { label: 'Webpack HMR', pattern: /\bwebpackHotUpdate\b|webpack-dev-server|__webpack_hot_middleware/ },
+  { label: 'HMR WebSocket', pattern: /new\s+WebSocket\s*\([^)]*(?:\/@vite|sockjs|webpack-hmr|livereload|browser-sync)/i },
+];
+
+const OVERLAY_CUSTOM_TAGS = [
+  'vite-error-overlay',
+  'nextjs-portal',
+  'vite-plugin-checker-error-overlay',
+  'react-error-overlay',
+];
+
+const OVERLAY_DIV_IDS = [
+  'webpack-dev-server-client-overlay',
+  'webpack-dev-server-client-overlay-div',
+  'vite-plugin-checker-error-overlay',
+  '__react_refresh_error_overlay__',
+  '__next_error__',
+  '__next-build-watcher',
+  '__bs_notify__',
+];
+
+/**
+ * Kiểm tra URL tài nguyên có thuộc nhóm HMR / dev server overlay hay không
+ * để loại bỏ ngay khi nhập HTML, tránh tải tệp chết vào dự án.
+ */
+export function laTaiNguyenHmr(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  return HMR_URL_PATTERNS.some((re) => re.test(trimmed));
+}
+
+/**
+ * Xóa an toàn một thẻ `<div id="...">...</div>` bằng bộ đếm thẻ mở/đóng cân bằng,
+ * tránh cắt nhầm các thẻ `<div>` anh em hoặc thẻ cha của trang thật.
+ */
+function xoaTheDivTheoIdCanBang(
+  html: string,
+  targetId: string
+): { html: string; count: number } {
+  const escapedId = targetId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const openRe = new RegExp(
+    `<div\\b[^>]*\\bid\\s*=\\s*(?:"${escapedId}"|'${escapedId}'|${escapedId}(?=[\\s>]))[^>]*>`,
+    'gi'
+  );
+  let count = 0;
+  let result = '';
+  let cursor = 0;
+
+  while (cursor < html.length) {
+    openRe.lastIndex = cursor;
+    const match = openRe.exec(html);
+    if (!match) {
+      result += html.slice(cursor);
+      break;
+    }
+
+    const startIdx = match.index;
+    const openEnd = startIdx + match[0].length;
+    result += html.slice(cursor, startIdx);
+
+    // Tự đóng kiểu <div ... />
+    if (match[0].trimEnd().endsWith('/>')) {
+      cursor = openEnd;
+      count += 1;
+      continue;
+    }
+
+    // Quét tìm thẻ </div> tương ứng bằng biến đếm độ sâu
+    const tagRe = /<\/?div\b[^>]*>/gi;
+    tagRe.lastIndex = openEnd;
+    let depth = 1;
+    let endIdx = html.length;
+    let tagMatch: RegExpExecArray | null;
+    while ((tagMatch = tagRe.exec(html)) !== null) {
+      const token = tagMatch[0];
+      if (/^<\/div/i.test(token)) {
+        depth -= 1;
+        if (depth === 0) {
+          endIdx = tagMatch.index + token.length;
+          break;
+        }
+      } else if (!token.trimEnd().endsWith('/>')) {
+        depth += 1;
+      }
+    }
+
+    cursor = endIdx;
+    count += 1;
+  }
+
+  return { html: result, count };
+}
+
+/**
+ * Loại bỏ các overlay HMR/dev server (Vite, React Refresh, Webpack, Next.js dev, BrowserSync)
+ * và thẻ `<meta http-equiv="Content-Security-Policy">` để Live Preview của VietCode chạy sạch sẽ.
+ */
+export function lamSachOverlayHmrVaCsp(rawHtml: string): {
+  html: string;
+  removedCount: number;
+  removedItems: string[];
+} {
+  let html = rawHtml;
+  const removedItems: string[] = [];
+  const ghiNhan = (label: string) => {
+    if (!removedItems.includes(label)) removedItems.push(label);
+  };
+  let removedCount = 0;
+
+  // 1) Gỡ thẻ <meta http-equiv="Content-Security-Policy" ...> (chỉ chặn tính năng soi/live reload trong srcDoc)
+  html = html.replace(/<meta\b([^>]*?)\/?>/gi, (full, attrs: string) => {
+    const httpEquiv = layThuocTinh(attrs, 'http-equiv');
+    if (httpEquiv && httpEquiv.toLowerCase() === 'content-security-policy') {
+      removedCount += 1;
+      ghiNhan('meta CSP');
+      return '';
+    }
+    return full;
+  });
+
+  // 2) Gỡ thẻ <link> trỏ tới HMR / dev server
+  html = html.replace(/<link\b([^>]*?)\/?>/gi, (full, attrs: string) => {
+    const href = layThuocTinh(attrs, 'href');
+    if (href && laTaiNguyenHmr(href)) {
+      removedCount += 1;
+      ghiNhan(`link HMR (${href.slice(0, 48)})`);
+      return '';
+    }
+    return full;
+  });
+
+  // 3) Gỡ thẻ <script> ngoài hoặc inline chứa bootstrap HMR / dev overlay
+  html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (full, attrs: string, body: string) => {
+    const src = layThuocTinh(attrs, 'src');
+    if (src && laTaiNguyenHmr(src)) {
+      removedCount += 1;
+      ghiNhan(`script HMR (${src.slice(0, 48)})`);
+      return '';
+    }
+    if (!src && body.trim()) {
+      const hit = HMR_INLINE_MARKERS.find((m) => m.pattern.test(body));
+      if (hit) {
+        removedCount += 1;
+        ghiNhan(`inline ${hit.label}`);
+        return '';
+      }
+    }
+    return full;
+  });
+
+  // 4) Gỡ custom element overlay (<vite-error-overlay>, <nextjs-portal>, ...)
+  for (const tag of OVERLAY_CUSTOM_TAGS) {
+    const re = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>|<${tag}\\b[^>]*\\/?>`, 'gi');
+    html = html.replace(re, () => {
+      removedCount += 1;
+      ghiNhan(`<${tag}>`);
+      return '';
+    });
+  }
+
+  // 5) Gỡ div overlay có id quen thuộc (dùng quét thẻ cân bằng để không nuốt phần nội dung thật)
+  for (const id of OVERLAY_DIV_IDS) {
+    const cleaned = xoaTheDivTheoIdCanBang(html, id);
+    if (cleaned.count > 0) {
+      html = cleaned.html;
+      removedCount += cleaned.count;
+      ghiNhan(`#${id}`);
+    }
+  }
+
+  // 6) Gỡ các khối <style> dành riêng cho dev error overlay
+  html = html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (full, attrs: string, body: string) => {
+    const id = layThuocTinh(attrs, 'id') ?? '';
+    const dataVite = layThuocTinh(attrs, 'data-vite-dev-id') ?? '';
+    if (
+      /vite-error-overlay|webpack-dev-server-client-overlay|__react_refresh_error_overlay__|nextjs-portal/i.test(id) ||
+      laTaiNguyenHmr(dataVite)
+    ) {
+      removedCount += 1;
+      ghiNhan('style HMR overlay');
+      return '';
+    }
+    // Chỉ loại bỏ nếu nội dung CSS chứa rule riêng cho overlay dev mà không có selector trang thường
+    if (
+      /(?:^|\n|\s)(?:vite-error-overlay|#webpack-dev-server-client-overlay|nextjs-portal)\b/i.test(body) &&
+      !/\b(?:body|html|main|header|footer|h1|h2|\.app|\.container)\b/i.test(body)
+    ) {
+      removedCount += 1;
+      ghiNhan('style HMR overlay');
+      return '';
+    }
+    return full;
+  });
+
+  // Thu gọn các dòng trống thừa do xóa script/overlay để mã tiếng Việt dễ đọc
+  if (removedCount > 0) {
+    html = html.replace(/\n{3,}/g, '\n\n');
+  }
+
+  return { html, removedCount, removedItems };
 }
 
 /**
@@ -257,8 +572,14 @@ export function chuanHoaUrlTrongCss(cssText: string, cssBaseUrl: string): string
  */
 export function phanTichVaChuanHoaHtmlTuUrl(
   rawHtml: string,
-  baseUrlInput: string | null
+  baseUrlInput: string | null,
+  options: { stripHmr?: boolean } = {}
 ): KetQuaPhanTichHtml {
+  const shouldStripHmr = options.stripHmr !== false;
+  const cleanedStage = shouldStripHmr
+    ? lamSachOverlayHmrVaCsp(rawHtml)
+    : { html: rawHtml, removedCount: 0, removedItems: [] };
+
   const baseUrl = baseUrlInput ? chuanHoaUrlWebsite(baseUrlInput) : null;
   const usedNames = new Set<string>();
   const seenAssetByUrl = new Map<string, TaiNguyenPhatHien>();
@@ -266,12 +587,14 @@ export function phanTichVaChuanHoaHtmlTuUrl(
   const taiNguyenNgoaiNguon: string[] = [];
   const taiNguyenAnhGoc: string[] = [];
 
-  const titleMatch = rawHtml.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const titleMatch = cleanedStage.html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
   const title = titleMatch ? titleMatch[1].replace(/<[^>]+>/g, '').trim() : '';
 
   const ghiNhanTaiNguyen = (loai: 'css' | 'js' | 'svg', rawRef: string): string | null => {
+    if (shouldStripHmr && laTaiNguyenHmr(rawRef)) return null;
     const { absUrl, sameOrigin } = giaiQuyetUrlAnToan(rawRef, baseUrl);
     if (!absUrl) return null;
+    if (shouldStripHmr && laTaiNguyenHmr(absUrl)) return null;
 
     if (!sameOrigin) {
       if (!taiNguyenNgoaiNguon.includes(absUrl)) taiNguyenNgoaiNguon.push(absUrl);
@@ -300,7 +623,7 @@ export function phanTichVaChuanHoaHtmlTuUrl(
   };
 
   // 1) <link rel="stylesheet" href="...">
-  let html = rawHtml.replace(/<link\b([^>]*?)\/?>/gi, (full, attrs: string) => {
+  let html = cleanedStage.html.replace(/<link\b([^>]*?)\/?>/gi, (full, attrs: string) => {
     const rel = layThuocTinh(attrs, 'rel');
     const href = layThuocTinh(attrs, 'href');
     if (!href) return full;
@@ -358,6 +681,7 @@ export function phanTichVaChuanHoaHtmlTuUrl(
     taiNguyenCanTai,
     taiNguyenNgoaiNguon,
     taiNguyenAnhGoc,
+    removedOverlays: cleanedStage.removedItems,
     title,
   };
 }
@@ -479,6 +803,7 @@ export async function taoDuAnTuHtml(
     proxyTemplate?: string;
     usedProxy?: boolean;
     fetchAssets?: boolean;
+    stripHmr?: boolean;
     signal?: AbortSignal;
     onProgress?: (p: TienDoNhapUrl) => void;
   } = {}
@@ -490,7 +815,9 @@ export async function taoDuAnTuHtml(
     options.entryFileName ?? 'index.html'
   );
 
-  const parsed = phanTichVaChuanHoaHtmlTuUrl(rawHtml, baseUrl ? baseUrl.toString() : null);
+  const parsed = phanTichVaChuanHoaHtmlTuUrl(rawHtml, baseUrl ? baseUrl.toString() : null, {
+    stripHmr: options.stripHmr !== false,
+  });
   const downloadedAssets: string[] = [];
   const skippedAssets: Array<{ url: string; reason: string }> = [];
   const revertList: Array<{ localPath: string; absoluteUrl: string }> = [];
@@ -588,8 +915,15 @@ export async function taoDuAnTuHtml(
   }
 
   let finalHtml = gopGhiChuChuaTaiVaoHtml(parsed.htmlDaChuanHoa, revertList);
-  if (skippedAssets.length > 0 || parsed.taiNguyenAnhGoc.length > 0) {
+  if (
+    parsed.removedOverlays.length > 0 ||
+    skippedAssets.length > 0 ||
+    parsed.taiNguyenAnhGoc.length > 0
+  ) {
     const notes: string[] = [];
+    if (parsed.removedOverlays.length > 0) {
+      notes.push(`Đã gỡ overlay HMR/dev & meta CSP: ${parsed.removedOverlays.join(', ')}`);
+    }
     if (skippedAssets.length > 0) {
       notes.push(`Tài nguyên giữ liên kết gốc/không tải được (${skippedAssets.length}):`);
       for (const s of skippedAssets.slice(0, 8)) {
@@ -615,10 +949,11 @@ export async function taoDuAnTuHtml(
 
   const extras: string[] = [];
   if (downloadedAssets.length > 0) extras.push(`${downloadedAssets.length} tài nguyên cùng nguồn`);
+  if (parsed.removedOverlays.length > 0) extras.push(`đã gỡ ${parsed.removedOverlays.length} mục HMR/CSP`);
   if (skippedAssets.length > 0) extras.push(`${skippedAssets.length} giữ link gốc/bị chặn`);
   const summary = `Đã nhập ${folderName}/${entryFileName}${
     extras.length ? ` (${extras.join(', ')})` : ''
-  } ở chế độ Tiếng Việt.`;
+  } và sẵn sàng chạy Tiếng Việt.`;
 
   options.onProgress?.({
     giaiDoan: 'done',
@@ -636,6 +971,7 @@ export async function taoDuAnTuHtml(
     usedProxy: Boolean(options.usedProxy),
     downloadedAssets,
     skippedAssets,
+    removedOverlays: parsed.removedOverlays,
     summary,
   };
 }
@@ -649,6 +985,7 @@ export async function nhapWebsiteTuUrl(
   options: {
     proxyTemplate?: string;
     preferProxy?: boolean;
+    stripHmr?: boolean;
     signal?: AbortSignal;
     onProgress?: (p: TienDoNhapUrl) => void;
   } = {}
@@ -664,7 +1001,7 @@ export async function nhapWebsiteTuUrl(
   }
 
   const urlStr = parsedUrl.toString();
-  const proxyRaw = (options.proxyTemplate ?? '').trim();
+  const proxyRaw = (options.proxyTemplate ?? '').trim() || layCorsProxyMacDinh();
   const validProxy = proxyRaw ? chuanHoaProxyTemplate(proxyRaw) : null;
   if (proxyRaw && !validProxy) {
     return {
@@ -675,7 +1012,7 @@ export async function nhapWebsiteTuUrl(
     };
   }
 
-  const canProxyTarget = !laDiaChiNoiBo(parsedUrl);
+  const canProxyTarget = !laDiaChiNoiBo(parsedUrl) || (Boolean(validProxy) && laProxyNoiBo(validProxy!));
   const attempts: Array<{ fetchUrl: string; usedProxy: boolean }> = [];
   if (options.preferProxy && validProxy && canProxyTarget) {
     const proxied = taoUrlQuaProxy(urlStr, validProxy);
@@ -781,6 +1118,7 @@ export async function nhapWebsiteTuUrl(
     proxyTemplate: validProxy ?? undefined,
     usedProxy,
     fetchAssets: true,
+    stripHmr: options.stripHmr !== false,
     signal: options.signal,
     onProgress: options.onProgress,
   });
