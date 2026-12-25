@@ -373,7 +373,12 @@ export function chuyenDoiDeLuuRaDia(
  */
 export function phanTichLoiQuyenTruyCap(err: unknown): ThongTinLoiCucBo {
   const name = err instanceof Error ? err.name : typeof err === 'object' && err && 'name' in err ? String((err as { name: unknown }).name) : '';
-  const rawMsg = err instanceof Error ? err.message : '';
+  const rawMsg =
+    typeof err === 'string'
+      ? err
+      : err instanceof Error
+        ? err.message
+        : '';
 
   if (name === 'AbortError') {
     return {

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Quyền tối thiểu cho VietCode Desktop: mở hộp thoại chọn thư mục dự án. Mọi thao tác đọc/ghi tệp và PTY đều qua lệnh Rust có kiểm soát đường dẫn.",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open"]
+}

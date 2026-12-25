@@ -55,19 +55,14 @@ import {
   xuatDuAnRaZip,
   type ChienLuocGopTep,
 } from './storage/khoDuAn';
+import { getPlatformAdapter } from './platform';
 import {
-  KhoHandleTep,
   bamNoiDungCucBo,
-  chonThuMucCucBo,
   chuyenDoiDeLuuRaDia,
   ghepDuongDanTuongDoi,
-  ghiTepVaoDia,
   hoTroMoThuMucCucBo,
   phanTichLoiQuyenTruyCap,
-  quetThuMucCucBo,
-  taoHoacLayHandleTep,
   tinhTapTepChuaLuu,
-  type TepCucBoDirHandle,
 } from './storage/thuMucCucBo';
 import { chuyenHtmlCssThongMinh } from './transpiler/htmlCssTranspiler';
 import { suyLuanNgonNguTuTenFile, transpileVietnamese } from './transpiler/transpiler';
@@ -219,17 +214,20 @@ export default function App() {
   const [deleteTarget, setDeleteTarget] = useState<ProjectFile | null>(null);
   const [clearProjectConfirmOpen, setClearProjectConfirmOpen] = useState(false);
 
-  // Thư mục cục bộ (File System Access API)
+  // Lớp nền tảng: tự nhận diện Web/PWA (mặc định) hoặc Tauri v2 Desktop (PTY thật)
+  const platform = useMemo(() => getPlatformAdapter(), []);
+  const isTauriDesktop = platform.isDesktop();
+  const supportsPty = platform.supportsPty();
+
+  // Thư mục cục bộ (File System Access API trên web hoặc FS native trên Tauri v2)
   const [localFolderName, setLocalFolderName] = useState<string | null>(null);
+  const [localFolderRoot, setLocalFolderRoot] = useState<string | null>(null);
   const [localDiskSignatures, setLocalDiskSignatures] = useState<Map<string, string>>(
     () => new Map()
   );
   const [isSyncingLocal, setIsSyncingLocal] = useState(false);
   const [isSavingLocal, setIsSavingLocal] = useState(false);
   const [syncConfirmOpen, setSyncConfirmOpen] = useState(false);
-
-  const localDirHandleRef = useRef<TepCucBoDirHandle | null>(null);
-  const localHandlesRef = useRef<KhoHandleTep>(new KhoHandleTep());
 
   const activeRunIdRef = useRef<string>('');
   const runLogCountRef = useRef<number>(0);
@@ -751,9 +749,9 @@ export default function App() {
     setPendingImport(null);
     setClearProjectConfirmOpen(false);
     setSyncConfirmOpen(false);
-    localDirHandleRef.current = null;
-    localHandlesRef.current.clear();
+    platform.disconnectDirectory();
     setLocalFolderName(null);
+    setLocalFolderRoot(null);
     setLocalDiskSignatures(new Map());
 
     savedSignaturesRef.current = new Map();
@@ -1314,7 +1312,7 @@ export default function App() {
   }, [files, localDiskSignatures, localFolderName]);
 
   const handleOpenLocalFolder = useCallback(async () => {
-    if (!hoTroMoThuMucCucBo()) {
+    if (!isTauriDesktop && !hoTroMoThuMucCucBo()) {
       themLog(
         'warn',
         'Trình duyệt hiện tại không hỗ trợ mở thư mục trực tiếp (File System Access API). Hãy dùng Chrome/Edge trên máy tính hoặc nạp bằng nút Tải tệp / ZIP.'
@@ -1325,12 +1323,9 @@ export default function App() {
     }
 
     try {
-      const dirHandle = await chonThuMucCucBo();
       setIsSyncingLocal(true);
-      const scanned = await quetThuMucCucBo(dirHandle);
-
-      localDirHandleRef.current = dirHandle;
-      localHandlesRef.current.replaceAll(scanned.handleMap);
+      const scanned = await platform.openDirectory();
+      if (!scanned) return;
 
       const nextSigs = new Map<string, string>();
       for (const f of scanned.files) {
@@ -1338,6 +1333,7 @@ export default function App() {
       }
 
       setLocalFolderName(scanned.folderName);
+      setLocalFolderRoot(scanned.rootPath);
       setLocalDiskSignatures(nextSigs);
       setFiles(scanned.files);
 
@@ -1365,9 +1361,12 @@ export default function App() {
       if (scanned.skippedBinary > 0) skippedParts.push(`${scanned.skippedBinary} tệp nhị phân/ảnh`);
       if (scanned.skippedTooLarge > 0) skippedParts.push(`${scanned.skippedTooLarge} tệp >2MB`);
       const skippedNote = skippedParts.length > 0 ? ` (đã bỏ qua ${skippedParts.join(', ')})` : '';
+      const modeHint = isTauriDesktop
+        ? 'Terminal thật (PTY) đã sẵn sàng trong thư mục này — Ctrl+S tự chuyển mã gốc và ghi xuống đĩa.'
+        : 'Nhấn Ctrl+S để ghi trực tiếp ra ổ đĩa.';
       themLog(
         'system',
-        `Đã gắn thư mục cục bộ "${scanned.folderName}" với ${scanned.files.length} tệp${skippedNote}. Nhấn Ctrl+S để ghi trực tiếp ra ổ đĩa.`
+        `Đã gắn thư mục cục bộ "${scanned.folderName}" với ${scanned.files.length} tệp${skippedNote}. ${modeHint}`
       );
       for (const w of scanned.warnings) {
         themLog('warn', w);
@@ -1381,32 +1380,26 @@ export default function App() {
     } finally {
       setIsSyncingLocal(false);
     }
-  }, [themLog]);
+  }, [isTauriDesktop, platform, themLog]);
 
   const ghiMotTepRaDia = useCallback(
     async (file: ProjectFile): Promise<{ saved: boolean; path: string; sig?: string }> => {
-      const dirHandle = localDirHandleRef.current;
-      if (!dirHandle) return { saved: false, path: '' };
+      if (!platform.getCurrentDirectory()) return { saved: false, path: '' };
 
       const relPath = file.localPath || ghepDuongDanTuongDoi(file.folder, file.name);
       if (!relPath) return { saved: false, path: '' };
 
-      let handle = localHandlesRef.current.get(relPath);
-      if (!handle) {
-        handle = await taoHoacLayHandleTep(dirHandle, relPath);
-        localHandlesRef.current.set(relPath, handle);
-      }
-
-      // Luôn ghi mã gốc chuẩn ra ổ đĩa (nếu editor đang ở chế độ Tiếng Việt thì file.content vốn đã được chuyenVeMaGoc)
+      // Luôn chuyển mã về mã gốc chuẩn (tiếng Anh) trước khi ghi đè ra ổ đĩa
+      // để terminal cục bộ (cargo run, rustc, python, node, go run, ./gradlew) chạy đúng.
       const contentToWrite = chuyenDoiDeLuuRaDia(file);
-      await ghiTepVaoDia(handle, contentToWrite);
+      await platform.writeFile(relPath, contentToWrite);
       return { saved: true, path: relPath, sig: bamNoiDungCucBo(contentToWrite) };
     },
-    []
+    [platform]
   );
 
   const handleSaveActiveToDisk = useCallback(async () => {
-    if (!localDirHandleRef.current || !activeFile) return;
+    if (!platform.getCurrentDirectory() || !activeFile) return;
     setIsSavingLocal(true);
     try {
       const result = await ghiMotTepRaDia(activeFile);
@@ -1431,10 +1424,10 @@ export default function App() {
     } finally {
       setIsSavingLocal(false);
     }
-  }, [activeFile, ghiMotTepRaDia, themLog]);
+  }, [activeFile, ghiMotTepRaDia, platform, themLog]);
 
   const handleSaveAllLocal = useCallback(async () => {
-    if (!localDirHandleRef.current) return;
+    if (!platform.getCurrentDirectory()) return;
     const targets = files.filter((f) => dirtyFileIds.has(f.id));
     if (targets.length === 0) return;
 
@@ -1474,11 +1467,10 @@ export default function App() {
     } finally {
       setIsSavingLocal(false);
     }
-  }, [dirtyFileIds, files, ghiMotTepRaDia, localDiskSignatures, themLog]);
+  }, [dirtyFileIds, files, ghiMotTepRaDia, localDiskSignatures, platform, themLog]);
 
   const performSyncLocalFolder = useCallback(async () => {
-    const dirHandle = localDirHandleRef.current;
-    if (!dirHandle) return;
+    if (!platform.getCurrentDirectory()) return;
     setSyncConfirmOpen(false);
     setIsSyncingLocal(true);
     try {
@@ -1486,19 +1478,17 @@ export default function App() {
       for (const f of files) {
         if (f.localPath) existingIdsByPath.set(f.localPath, f.id);
       }
-      const scanned = await quetThuMucCucBo(dirHandle, { existingIdsByPath });
-      localHandlesRef.current.replaceAll(scanned.handleMap);
+      const scanned = await platform.syncDirectory(existingIdsByPath);
+      if (!scanned) return;
 
       const nextSigs = new Map<string, string>();
       for (const f of scanned.files) {
         nextSigs.set(f.id, bamNoiDungCucBo(f.content));
       }
 
-      const prevIds = new Set(files.map((f) => f.id));
       const nextIds = new Set(scanned.files.map((f) => f.id));
-      const addedCount = scanned.files.filter((f) => !prevIds.has(f.id)).length;
-      const removedCount = files.filter((f) => f.localPath && !nextIds.has(f.id)).length;
 
+      setLocalFolderRoot(scanned.rootPath);
       setLocalDiskSignatures(nextSigs);
       setFiles(scanned.files);
       setOpenIds((prev) => prev.filter((id) => nextIds.has(id)));
@@ -1508,7 +1498,7 @@ export default function App() {
 
       themLog(
         'system',
-        `Đã đồng bộ lại "${scanned.folderName}": ${scanned.files.length} tệp (+${addedCount} mới, -${removedCount} đã xóa).`
+        `Đã đồng bộ lại "${scanned.folderName}": ${scanned.files.length} tệp (+${scanned.addedCount} mới, -${scanned.removedCount} đã xóa).`
       );
       for (const w of scanned.warnings) {
         themLog('warn', w);
@@ -1521,22 +1511,22 @@ export default function App() {
     } finally {
       setIsSyncingLocal(false);
     }
-  }, [files, themLog]);
+  }, [files, platform, themLog]);
 
   const handleRequestSyncLocalFolder = useCallback(() => {
-    if (!localDirHandleRef.current) return;
+    if (!platform.getCurrentDirectory()) return;
     if (dirtyFileIds.size > 0) {
       setSyncConfirmOpen(true);
       return;
     }
     void performSyncLocalFolder();
-  }, [dirtyFileIds.size, performSyncLocalFolder]);
+  }, [dirtyFileIds.size, performSyncLocalFolder, platform]);
 
   const handleDisconnectLocalFolder = useCallback(() => {
     const oldName = localFolderName;
-    localDirHandleRef.current = null;
-    localHandlesRef.current.clear();
+    platform.disconnectDirectory();
     setLocalFolderName(null);
+    setLocalFolderRoot(null);
     setLocalDiskSignatures(new Map());
     setSyncConfirmOpen(false);
     setFiles((prev) => prev.map((f) => (f.localPath ? { ...f, localPath: undefined } : f)));
@@ -1544,7 +1534,7 @@ export default function App() {
       'system',
       `Đã ngắt kết nối thư mục "${oldName ?? ''}". Các tệp hiện tại vẫn an toàn trong IndexedDB.`
     );
-  }, [localFolderName, themLog]);
+  }, [localFolderName, platform, themLog]);
 
   useGlobalShortcuts({
     onRun: handleRun,
@@ -1974,6 +1964,10 @@ export default function App() {
                   isRunning={isRunning}
                   isMaximized={cliTerminalState === 'maximized'}
                   runtimeBanner={cliBanner}
+                  supportsPty={supportsPty}
+                  ptyCwd={localFolderRoot}
+                  ptyFolderName={localFolderName}
+                  onNotify={themLog}
                   onStop={handleStop}
                   onClear={() => setLogs([])}
                   onJumpToLine={(line) => {
@@ -1996,6 +1990,10 @@ export default function App() {
                     logs={logs}
                     isRunning={isRunning}
                     runtimeBanner={cliBanner}
+                    supportsPty={supportsPty}
+                    ptyCwd={localFolderRoot}
+                    ptyFolderName={localFolderName}
+                    onNotify={themLog}
                     onStop={handleStop}
                     onClear={() => setLogs([])}
                     onJumpToLine={(line) => {
@@ -2178,6 +2176,10 @@ export default function App() {
                     logs={logs}
                     isRunning={isRunning}
                     isMaximized={webTerminalState === 'maximized'}
+                    supportsPty={supportsPty}
+                    ptyCwd={localFolderRoot}
+                    ptyFolderName={localFolderName}
+                    onNotify={themLog}
                     onStop={handleStop}
                     onClear={() => setLogs([])}
                     onJumpToLine={(line) => {

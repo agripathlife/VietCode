@@ -9,13 +9,19 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/github/*.test.ts src/runtime/*.test.ts src/storage/*.test.ts src/editor/*.test.ts src/url/*.test.ts src/utils/*.test.ts src/transpiler/*.test.ts src/transpiler/universal/*.test.ts",
-    "bridge": "node cau-noi-local/cau-noi.mjs"
+    "test": "tsx --test src/github/*.test.ts src/platform/*.test.ts src/runtime/*.test.ts src/storage/*.test.ts src/editor/*.test.ts src/url/*.test.ts src/utils/*.test.ts src/transpiler/*.test.ts src/transpiler/universal/*.test.ts",
+    "bridge": "node cau-noi-local/cau-noi.mjs",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@vitejs/plugin-react": "^6.1.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "idb-keyval": "^6.3.0",
     "jszip": "^3.10.2",
     "lucide-react": "^0.546.0",
