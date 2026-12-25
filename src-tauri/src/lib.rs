@@ -250,9 +250,120 @@ fn chuan_bi_tep_ghi(root_canon: &Path, relative_path: &str) -> Result<PathBuf, S
     Ok(target)
 }
 
+struct QuyTacGitignore {
+    negated: bool,
+    dir_only: bool,
+    rooted: bool,
+    pattern: String,
+}
+
+fn khop_glob_don_gian(pattern: &str, text: &str) -> bool {
+    let p: Vec<char> = pattern.chars().collect();
+    let t: Vec<char> = text.chars().collect();
+    let (mut pi, mut ti) = (0usize, 0usize);
+    let mut star_idx: Option<usize> = None;
+    let mut match_idx = 0usize;
+
+    while ti < t.len() {
+        if pi < p.len() && (p[pi] == '?' || p[pi] == t[ti]) {
+            pi += 1;
+            ti += 1;
+        } else if pi < p.len() && p[pi] == '*' {
+            // Hỗ trợ cả '*' và '**'
+            while pi < p.len() && p[pi] == '*' {
+                pi += 1;
+            }
+            star_idx = Some(pi);
+            match_idx = ti;
+        } else if let Some(si) = star_idx {
+            pi = si;
+            match_idx += 1;
+            ti = match_idx;
+        } else {
+            return false;
+        }
+    }
+
+    while pi < p.len() && p[pi] == '*' {
+        pi += 1;
+    }
+    pi == p.len()
+}
+
+fn phan_tich_gitignore(raw: &str) -> Vec<QuyTacGitignore> {
+    let mut rules = Vec::new();
+    for raw_line in raw.lines() {
+        let mut line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let negated = if let Some(rest) = line.strip_prefix('!') {
+            line = rest.trim();
+            true
+        } else {
+            false
+        };
+        if line.is_empty() {
+            continue;
+        }
+        let dir_only = if let Some(rest) = line.strip_suffix('/') {
+            line = rest;
+            true
+        } else {
+            false
+        };
+        let rooted_prefix = if let Some(rest) = line.strip_prefix('/') {
+            line = rest;
+            true
+        } else {
+            false
+        };
+        if line.is_empty() {
+            continue;
+        }
+        let rooted = rooted_prefix || line.contains('/');
+        rules.push(QuyTacGitignore {
+            negated,
+            dir_only,
+            rooted,
+            pattern: line.to_string(),
+        });
+    }
+    rules
+}
+
+fn khop_gitignore(rel_path: &str, is_dir: bool, rules: &[QuyTacGitignore]) -> bool {
+    if rules.is_empty() || rel_path == ".gitignore" {
+        return false;
+    }
+    let mut ignored = false;
+    for rule in rules {
+        let matched = if rule.rooted {
+            khop_glob_don_gian(&rule.pattern, rel_path)
+                || (rule.dir_only
+                    && rel_path.starts_with(&format!("{}/", rule.pattern.trim_end_matches('/'))))
+        } else if rule.dir_only {
+            rel_path.split('/').enumerate().any(|(idx, seg)| {
+                let is_last = idx == rel_path.split('/').count() - 1;
+                (!is_last || is_dir) && khop_glob_don_gian(&rule.pattern, seg)
+            })
+        } else {
+            rel_path
+                .split('/')
+                .any(|seg| khop_glob_don_gian(&rule.pattern, seg))
+                || khop_glob_don_gian(&rule.pattern, rel_path)
+        };
+        if matched {
+            ignored = !rule.negated;
+        }
+    }
+    ignored
+}
+
 fn quet_de_quy(
     dir: &Path,
     prefix: &str,
+    gitignore_rules: &[QuyTacGitignore],
     result: &mut FsScanResult,
 ) {
     let read_dir = match fs::read_dir(dir) {
@@ -297,11 +408,11 @@ fn quet_de_quy(
         };
 
         if file_type.is_dir() {
-            if nen_bo_qua_thu_muc(&name) {
+            if nen_bo_qua_thu_muc(&name) || khop_gitignore(&rel_path, true, gitignore_rules) {
                 result.skipped_dirs += 1;
                 continue;
             }
-            quet_de_quy(&entry.path(), &rel_path, result);
+            quet_de_quy(&entry.path(), &rel_path, gitignore_rules, result);
             if result.truncated {
                 return;
             }
@@ -309,6 +420,11 @@ fn quet_de_quy(
         }
 
         if !file_type.is_file() {
+            continue;
+        }
+
+        if khop_gitignore(&rel_path, false, gitignore_rules) {
+            result.skipped_system += 1;
             continue;
         }
 
@@ -414,7 +530,15 @@ fn fs_scan_directory(
         warnings: Vec::new(),
     };
 
-    quet_de_quy(&root_canon, "", &mut result);
+    let gitignore_path = root_canon.join(".gitignore");
+    let gitignore_rules = match fs::read(&gitignore_path) {
+        Ok(bytes) if bytes.len() <= 256 * 1024 => {
+            phan_tich_gitignore(&String::from_utf8_lossy(&bytes))
+        }
+        _ => Vec::new(),
+    };
+
+    quet_de_quy(&root_canon, "", &gitignore_rules, &mut result);
 
     if result.truncated {
         result.warnings.push(format!(
@@ -454,6 +578,36 @@ fn fs_write_file(
     let root_canon = kiem_tra_root_duoc_phep(&state, &root_path)?;
     let target = chuan_bi_tep_ghi(&root_canon, &relative_path)?;
     fs::write(&target, content.as_bytes()).map_err(|e| format!("Không ghi được tệp ra đĩa: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn fs_delete_file(
+    state: State<'_, AppState>,
+    root_path: String,
+    relative_path: String,
+) -> Result<(), String> {
+    let root_canon = kiem_tra_root_duoc_phep(&state, &root_path)?;
+    let target = xac_thuc_tep_doc(&root_canon, &relative_path)?;
+    fs::remove_file(&target).map_err(|e| format!("Không xóa được tệp trên đĩa: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn fs_rename_file(
+    state: State<'_, AppState>,
+    root_path: String,
+    old_relative_path: String,
+    new_relative_path: String,
+) -> Result<(), String> {
+    let root_canon = kiem_tra_root_duoc_phep(&state, &root_path)?;
+    let old_target = xac_thuc_tep_doc(&root_canon, &old_relative_path)?;
+    let new_target = chuan_bi_tep_ghi(&root_canon, &new_relative_path)?;
+    if old_target == new_target {
+        return Ok(());
+    }
+    fs::rename(&old_target, &new_target)
+        .map_err(|e| format!("Không đổi tên được tệp trên đĩa: {e}"))?;
     Ok(())
 }
 
@@ -756,6 +910,8 @@ pub fn run() {
             fs_scan_directory,
             fs_read_file,
             fs_write_file,
+            fs_delete_file,
+            fs_rename_file,
             pty_open,
             pty_write,
             pty_resize,

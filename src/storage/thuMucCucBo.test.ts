@@ -4,19 +4,23 @@ import {
   bamNoiDungCucBo,
   chuanHoaDuongDanTuongDoi,
   chuyenDoiDeLuuRaDia,
+  doiTenTepTrenDia,
   ghepDuongDanTuongDoi,
   ghiTepVaoDia,
   GIOI_HAN_BYTE_TEP_CUC_BO,
   KhoHandleTep,
+  khopQuyTacGitignore,
   laNoiDungNhiPhan,
   nenBoQuaTepCucBo,
   nenBoQuaThuMucCucBo,
   phanTichLoiQuyenTruyCap,
+  phanTichQuyTacGitignore,
   quetThuMucCucBo,
   tachThuMucVaTenTep,
   taoHoacLayHandleTep,
   taoProjectFileTuTepCucBo,
   tinhTapTepChuaLuu,
+  xoaTepTrenDia,
   type TepCucBoDirHandle,
   type TepCucBoFileHandle,
   type TepCucBoHandle,
@@ -105,6 +109,15 @@ function taoMockDirHandle(name: string, entries: TepCucBoHandle[]): TepCucBoDirH
       const created = taoMockFileHandle(childName, '');
       entries.push(created);
       return created;
+    },
+    async removeEntry(childName: string) {
+      const idx = entries.findIndex((e) => e.name === childName);
+      if (idx < 0) {
+        const err = new Error('Not found');
+        err.name = 'NotFoundError';
+        throw err;
+      }
+      entries.splice(idx, 1);
     },
   };
 }
@@ -370,3 +383,107 @@ test('phanTichLoiQuyenTruyCap trả về mã và thông báo tiếng Việt rõ 
 
   assert.equal(phanTichLoiQuyenTruyCap(new Error('lỗi lạ')).code, 'unknown');
 });
+
+test('taoProjectFileTuTepCucBo nhận diện Arduino .ino/.pde là C++', () => {
+  const ino = taoProjectFileTuTepCucBo('arduino/blink.ino', 'void setup() {}');
+  assert.equal(ino.origin, 'universal');
+  assert.equal(ino.universalLang, 'cpp');
+  assert.equal(ino.targetLang, 'cpp');
+
+  const pde = taoProjectFileTuTepCucBo('sketch.pde', 'void loop() {}');
+  assert.equal(pde.universalLang, 'cpp');
+  assert.equal(pde.targetLang, 'cpp');
+});
+
+test('phanTichQuyTacGitignore và khopQuyTacGitignore xử lý comment, thư mục, glob, neo gốc và phủ định', () => {
+  const rules = phanTichQuyTacGitignore(`
+    # Bỏ qua log và thư mục tạm
+    *.log
+    !keep.log
+    logs/
+    /secret.env
+  `);
+
+  assert.equal(khopQuyTacGitignore('debug.log', false, rules), true);
+  assert.equal(khopQuyTacGitignore('src/debug.log', false, rules), true);
+  assert.equal(khopQuyTacGitignore('keep.log', false, rules), false);
+  assert.equal(khopQuyTacGitignore('logs', true, rules), true);
+  assert.equal(khopQuyTacGitignore('logs/error.txt', false, rules), true);
+  assert.equal(khopQuyTacGitignore('secret.env', false, rules), true);
+  assert.equal(khopQuyTacGitignore('src/secret.env', false, rules), false);
+  assert.equal(khopQuyTacGitignore('src/main.ts', false, rules), false);
+});
+
+test('quetThuMucCucBo tôn trọng .gitignore ở thư mục gốc nhưng vẫn giữ tệp .gitignore', async () => {
+  const root = taoMockDirHandle('arduino-app', [
+    taoMockFileHandle('.gitignore', '*.log\n!keep.log\ntmp_out/\n'),
+    taoMockFileHandle('trace.log', 'skip'),
+    taoMockFileHandle('keep.log', 'keep me'),
+    taoMockDirHandle('tmp_out', [taoMockFileHandle('out.bin', 'skip')]),
+    taoMockFileHandle('blink.ino', 'void setup() {}'),
+  ]);
+
+  const res = await quetThuMucCucBo(root);
+  assert.deepEqual(
+    res.files.map((f) => f.localPath),
+    ['.gitignore', 'blink.ino', 'keep.log']
+  );
+  assert.equal(res.skippedDirs, 1);
+  assert.equal(res.skippedSystem, 1);
+});
+
+test('doiTenTepTrenDia và xoaTepTrenDia đồng bộ trực tiếp trên handle giả lập và chặn vượt cấp', async () => {
+  const writtenMap = new Map<string, string>();
+  const makeDir = (name: string, entries: TepCucBoHandle[]): TepCucBoDirHandle => ({
+    kind: 'directory',
+    name,
+    async *values() {
+      for (const e of entries) yield e;
+    },
+    async getDirectoryHandle(childName: string, opts?: { create?: boolean }) {
+      const found = entries.find(
+        (e): e is TepCucBoDirHandle => e.kind === 'directory' && e.name === childName
+      );
+      if (found) return found;
+      if (!opts?.create) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+      const created = makeDir(childName, []);
+      entries.push(created);
+      return created;
+    },
+    async getFileHandle(childName: string, opts?: { create?: boolean }) {
+      const found = entries.find(
+        (e): e is TepCucBoFileHandle => e.kind === 'file' && e.name === childName
+      );
+      if (found) return found;
+      if (!opts?.create) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+      const created = taoMockFileHandle(childName, '', {
+        onWrite: (d) => writtenMap.set(childName, String(d)),
+      });
+      entries.push(created);
+      return created;
+    },
+    async removeEntry(childName: string) {
+      const idx = entries.findIndex((e) => e.name === childName);
+      if (idx < 0) throw Object.assign(new Error('missing'), { name: 'NotFoundError' });
+      entries.splice(idx, 1);
+    },
+  });
+
+  const srcEntries: TepCucBoHandle[] = [taoMockFileHandle('old.ino', 'void setup() {}')];
+  const root = makeDir('workspace', [makeDir('src', srcEntries)]);
+
+  const renamed = await doiTenTepTrenDia(root, 'src/old.ino', 'src/new.ino');
+  assert.equal(renamed.name, 'new.ino');
+  assert.equal(writtenMap.get('new.ino'), 'void setup() {}');
+  assert.deepEqual(
+    srcEntries.map((e) => e.name),
+    ['new.ino']
+  );
+
+  await xoaTepTrenDia(root, 'src/new.ino');
+  assert.equal(srcEntries.length, 0);
+
+  await assert.rejects(() => xoaTepTrenDia(root, '../ngoai.txt'));
+  await assert.rejects(() => doiTenTepTrenDia(root, 'src/a.ts', '../ngoai.ts'));
+});
+

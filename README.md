@@ -33,7 +33,7 @@
 | Shell / Bash | `shell.json` | 45 |
 | Kotlin / KMP | `kotlin.json` | 62 |
 
-- Hỗ trợ 2 chế độ định danh (`Không dấu` / `Giữ Unicode`) và **8 tệp mẫu đa ngôn ngữ ngoại tuyến** (`src/data/mauDaNgonNgu.ts`: Rust, C, C++, TypeScript, SQL, Go, Shell, Kotlin).
+- Hỗ trợ 2 chế độ định danh (`Không dấu` / `Giữ Unicode`), nhận diện tệp **Arduino (`.ino`, `.pde`)** theo chuẩn **C++** (giữ nguyên tên hàm phần cứng như `pinMode`, `digitalWrite`, `delay`, `Serial.begin`, `setup()`, `loop()`) và **8 tệp mẫu đa ngôn ngữ ngoại tuyến** (`src/data/mauDaNgonNgu.ts`: Rust, C, C++, TypeScript, SQL, Go, Shell, Kotlin).
 
 ### 3. Chạy thử, Live Preview & Soi mã 2 chiều (`src/runtime/`)
 - **HTML/CSS/JS**: chạy trong `<iframe sandbox="allow-scripts">`, tự ghép CSS/JS và `.svg` cục bộ từ dự án, chặn tràn log `postMessage`.
@@ -42,9 +42,9 @@
 - Với các ngôn ngữ biên dịch/ngoài trình duyệt (`Rust`, `C`, `C++`, `Go`, `SQL`, `Shell`, `Kotlin`), VietCode hiển thị gợi ý lệnh chạy chuẩn (`cargo run`, `rustc`, `python`, `node`, `go run`, `./gradlew`...) để chạy trên máy cá nhân hoặc trực tiếp trong **Terminal thật** của bản Desktop Tauri v2.
 
 ### 4. Làm việc với thư mục thật & nhiều nguồn dự án
-- **Thư mục cục bộ trực tiếp** (`src/storage/thuMucCucBo.ts` + File System Access API trên web / native FS trên Tauri):
-  - Quét đệ quy và tự bỏ qua `node_modules`, `.git`, `dist`, `build`, `.next`, `target`, `__pycache__`, rác hệ thống, tệp nhị phân và tệp > 2 MB (giới hạn 500 tệp).
-  - Sửa và bấm **Lưu ra thư mục** (hoặc `Ctrl+S` / **Lưu hết**) sẽ tự chuyển ngược về **mã gốc chuẩn** trước khi ghi xuống đĩa; hiển thị chấm vàng báo tệp chưa lưu, nút **Đồng bộ** có cảnh báo khi còn thay đổi chưa lưu, và **Ngắt kết nối** về chế độ IndexedDB thuần.
+- **Thư mục cục bộ trực tiếp** (`src/hooks/useLocalWorkspace.ts`, `src/storage/thuMucCucBo.ts` + File System Access API trên web / native FS trên Tauri):
+  - Quét đệ quy, tôn trọng **`.gitignore` cơ bản** ở thư mục gốc và tự bỏ qua `node_modules`, `.git`, `dist`, `build`, `.next`, `target`, `__pycache__`, rác hệ thống, tệp nhị phân và tệp > 2 MB (giới hạn 500 tệp).
+  - Sửa và bấm **Lưu ra thư mục** (hoặc `Ctrl+S` / **Lưu hết**) sẽ tự chuyển ngược về **mã gốc chuẩn** trước khi ghi xuống đĩa; thao tác **Đổi tên / Xóa tệp** cũng đồng bộ trực tiếp xuống ổ đĩa khi đang gắn thư mục; hiển thị chấm vàng báo tệp chưa lưu, nút **Đồng bộ** có cảnh báo khi còn thay đổi chưa lưu, và **Ngắt kết nối** về chế độ IndexedDB thuần.
   - Trên trình duyệt chưa hỗ trợ `showDirectoryPicker()` (ví dụ Safari/Firefox), có thông báo rõ ràng và giữ nguyên fallback **Tải tệp / ZIP**.
 - **Nhập repo GitHub công khai**: quét cả repo, lọc đường dẫn, tải song song theo đợt và chống trùng tệp (**Ghi đè** / **Bỏ qua** / **Tạo bản sao**).
 - **Nhập website từ URL / HTML**: tự gỡ overlay HMR và meta CSP gây kẹt khung xem trước; có sẵn tùy chọn chạy cầu nối cục bộ (`cau-noi-local/`) hoặc proxy nhỏ (`cloudflare-worker/`).
@@ -89,7 +89,7 @@ npm install
 npm run dev
 ```
 
-Kiểm tra kiểu TypeScript, bộ kiểm thử đơn vị (hiện có **94/94 test**) và build bản web tĩnh:
+Kiểm tra kiểu TypeScript, bộ kiểm thử đơn vị (hiện có **99/99 test**) và build bản web tĩnh:
 
 ```bash
 npm run lint

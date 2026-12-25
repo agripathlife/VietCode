@@ -55,6 +55,8 @@ export interface PlatformAdapter {
   openDirectory(): Promise<OpenedDirectoryResult | null>;
   readFile(relativePath: string): Promise<string>;
   writeFile(relativePath: string, content: string): Promise<void>;
+  deleteFile(relativePath: string): Promise<void>;
+  renameFile(oldRelativePath: string, newRelativePath: string): Promise<void>;
   syncDirectory(existingIdsByPath?: ReadonlyMap<string, string>): Promise<SyncedDirectoryResult | null>;
   supportsPty(): boolean;
   spawnPty(options?: PtySessionOptions, handlers?: PtyEventHandlers): Promise<PtySession>;

@@ -293,6 +293,34 @@ test('Kotlin / KMP nhận diện đúng .kt/.kts, giữ nguyên chuỗi raw """.
   assert.equal(chuyenVeMaGoc(ktVi.code, 'kotlin').code, ktCode);
 });
 
+test('Arduino (.ino/.pde) nhận diện là C++, giữ nguyên hàm phần cứng và round-trip 100%', () => {
+  assert.equal(nhanDienNgonNguTuTenFile('den_nhap_nhay.ino'), 'cpp');
+  assert.equal(nhanDienNgonNguTuTenFile('cam_bien.pde'), 'cpp');
+
+  const inoCode = [
+    'const int LED_PIN = 13;',
+    'void setup() {',
+    '  Serial.begin(9600);',
+    '  pinMode(LED_PIN, OUTPUT);',
+    '}',
+    'void loop() {',
+    '  if (LED_PIN > 0) {',
+    '    digitalWrite(LED_PIN, HIGH);',
+    '    delay(500);',
+    '    digitalWrite(LED_PIN, LOW);',
+    '  }',
+    '}',
+  ].join('\n');
+
+  const inoVi = chuyenSangTiengViet(inoCode, 'cpp');
+  assert.ok(inoVi.code.includes('hằng số_nguyên LED_PIN = 13;'));
+  assert.ok(inoVi.code.includes('vô_giá_trị setup()'));
+  assert.ok(inoVi.code.includes('pinMode(LED_PIN, OUTPUT);'));
+  assert.ok(inoVi.code.includes('digitalWrite(LED_PIN, HIGH);'));
+  assert.ok(inoVi.code.includes('nếu (LED_PIN > 0)'));
+  assert.equal(chuyenVeMaGoc(inoVi.code, 'cpp').code, inoCode);
+});
+
 test('Toàn bộ 8 tệp mẫu ngoại tuyến (Rust/C/C++/TS/SQL/Go/Shell/Kotlin) đều round-trip 100% chính xác', () => {
   const samples = taoMauDaNgonNgu();
   assert.equal(samples.length, 8);

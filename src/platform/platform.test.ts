@@ -109,6 +109,8 @@ test('tauriAdapter mở/đọc/ghi/đồng bộ thư mục và chặn đường 
     }
     if (cmd === 'fs_read_file') return 'fn main() {}' as T;
     if (cmd === 'fs_write_file') return undefined as T;
+    if (cmd === 'fs_delete_file') return undefined as T;
+    if (cmd === 'fs_rename_file') return undefined as T;
     throw new Error(`Unexpected command: ${cmd}`);
   };
 
@@ -137,6 +139,8 @@ test('tauriAdapter mở/đọc/ghi/đồng bộ thư mục và chặn đường 
   await adapter.writeFile('src/main.rs', 'fn main() { println!("hi"); }');
   await assert.rejects(() => adapter.readFile('../etc/passwd'), /không hợp lệ/i);
   await assert.rejects(() => adapter.writeFile('../../evil.sh', 'echo x'), /không hợp lệ/i);
+  await assert.rejects(() => adapter.deleteFile('../secret.env'), /không hợp lệ/i);
+  await assert.rejects(() => adapter.renameFile('src/main.rs', '../evil.rs'), /không hợp lệ/i);
 
   const synced = await adapter.syncDirectory(new Map([['src/main.rs', 'kept-rust-id']]));
   assert.ok(synced);
@@ -144,11 +148,25 @@ test('tauriAdapter mở/đọc/ghi/đồng bộ thư mục và chặn đường 
   assert.equal(synced.removedCount, 1);
   assert.equal(synced.files.find((f) => f.localPath === 'src/main.rs')?.id, 'kept-rust-id');
 
+  await adapter.renameFile('src/moi.py', 'src/doi_ten.py');
+  await adapter.deleteFile('src/doi_ten.py');
+
   const writeCall = calls.find((c) => c.cmd === 'fs_write_file');
   assert.deepEqual(writeCall?.args, {
     rootPath: '/workspace/du-an',
     relativePath: 'src/main.rs',
     content: 'fn main() { println!("hi"); }',
+  });
+  const renameCall = calls.find((c) => c.cmd === 'fs_rename_file');
+  assert.deepEqual(renameCall?.args, {
+    rootPath: '/workspace/du-an',
+    oldRelativePath: 'src/moi.py',
+    newRelativePath: 'src/doi_ten.py',
+  });
+  const deleteCall = calls.find((c) => c.cmd === 'fs_delete_file');
+  assert.deepEqual(deleteCall?.args, {
+    rootPath: '/workspace/du-an',
+    relativePath: 'src/doi_ten.py',
   });
 
   adapter.disconnectDirectory();

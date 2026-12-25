@@ -1,11 +1,13 @@
 import {
   chonThuMucCucBo,
+  doiTenTepTrenDia,
   ghiTepVaoDia,
   hoTroMoThuMucCucBo,
   KhoHandleTep,
   phanTichLoiQuyenTruyCap,
   quetThuMucCucBo,
   taoHoacLayHandleTep,
+  xoaTepTrenDia,
   type TepCucBoDirHandle,
 } from '../storage/thuMucCucBo';
 import { chuanHoaDuongDanTep } from './detect';
@@ -123,6 +125,41 @@ export function taoWebAdapter(initialState?: Partial<WebAdapterState>): Platform
         state.handles.set(cleanPath, handle);
       }
       await ghiTepVaoDia(handle, content);
+    },
+
+    async deleteFile(relativePath: string): Promise<void> {
+      if (!state.dirHandle) {
+        throw new Error('Chưa gắn thư mục cục bộ nào để xóa tệp.');
+      }
+      const cleanPath = chuanHoaDuongDanTep(relativePath);
+      if (!cleanPath) {
+        throw new Error('Đường dẫn tệp không hợp lệ.');
+      }
+      await xoaTepTrenDia(state.dirHandle, cleanPath);
+      state.handles.delete(cleanPath);
+      state.lastPaths.delete(cleanPath);
+    },
+
+    async renameFile(oldRelativePath: string, newRelativePath: string): Promise<void> {
+      if (!state.dirHandle) {
+        throw new Error('Chưa gắn thư mục cục bộ nào để đổi tên tệp.');
+      }
+      const oldClean = chuanHoaDuongDanTep(oldRelativePath);
+      const newClean = chuanHoaDuongDanTep(newRelativePath);
+      if (!oldClean || !newClean) {
+        throw new Error('Đường dẫn tệp cũ hoặc mới không hợp lệ.');
+      }
+      if (oldClean === newClean) return;
+      const nextHandle = await doiTenTepTrenDia(
+        state.dirHandle,
+        oldClean,
+        newClean,
+        state.handles.get(oldClean)
+      );
+      state.handles.delete(oldClean);
+      state.handles.set(newClean, nextHandle);
+      state.lastPaths.delete(oldClean);
+      state.lastPaths.add(newClean);
     },
 
     async syncDirectory(

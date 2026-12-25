@@ -119,7 +119,16 @@ export function layProfileNgonNgu(lang: UniversalLang): LanguageProfile {
 export function nhanDienNgonNguTuTenFile(fileName: string): UniversalLang {
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.rs')) return 'rust';
-  if (lower.endsWith('.cpp') || lower.endsWith('.cc') || lower.endsWith('.cxx') || lower.endsWith('.hpp') || lower.endsWith('.hh') || lower.endsWith('.hxx')) {
+  if (
+    lower.endsWith('.cpp') ||
+    lower.endsWith('.cc') ||
+    lower.endsWith('.cxx') ||
+    lower.endsWith('.hpp') ||
+    lower.endsWith('.hh') ||
+    lower.endsWith('.hxx') ||
+    lower.endsWith('.ino') ||
+    lower.endsWith('.pde')
+  ) {
     return 'cpp';
   }
   if (lower.endsWith('.c') || lower.endsWith('.h')) return 'c';

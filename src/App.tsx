@@ -55,15 +55,9 @@ import {
   xuatDuAnRaZip,
   type ChienLuocGopTep,
 } from './storage/khoDuAn';
+import { useLocalWorkspace } from './hooks/useLocalWorkspace';
 import { getPlatformAdapter } from './platform';
-import {
-  bamNoiDungCucBo,
-  chuyenDoiDeLuuRaDia,
-  ghepDuongDanTuongDoi,
-  hoTroMoThuMucCucBo,
-  phanTichLoiQuyenTruyCap,
-  tinhTapTepChuaLuu,
-} from './storage/thuMucCucBo';
+import { phanTichLoiQuyenTruyCap } from './storage/thuMucCucBo';
 import { chuyenHtmlCssThongMinh } from './transpiler/htmlCssTranspiler';
 import { suyLuanNgonNguTuTenFile, transpileVietnamese } from './transpiler/transpiler';
 import {
@@ -219,16 +213,6 @@ export default function App() {
   const isTauriDesktop = platform.isDesktop();
   const supportsPty = platform.supportsPty();
 
-  // Thư mục cục bộ (File System Access API trên web hoặc FS native trên Tauri v2)
-  const [localFolderName, setLocalFolderName] = useState<string | null>(null);
-  const [localFolderRoot, setLocalFolderRoot] = useState<string | null>(null);
-  const [localDiskSignatures, setLocalDiskSignatures] = useState<Map<string, string>>(
-    () => new Map()
-  );
-  const [isSyncingLocal, setIsSyncingLocal] = useState(false);
-  const [isSavingLocal, setIsSavingLocal] = useState(false);
-  const [syncConfirmOpen, setSyncConfirmOpen] = useState(false);
-
   const activeRunIdRef = useRef<string>('');
   const runLogCountRef = useRef<number>(0);
   const runLogCappedRef = useRef<boolean>(false);
@@ -317,6 +301,53 @@ export default function App() {
     },
     []
   );
+
+  const handleAfterOpenLocalFile = useCallback(() => {
+    setCodeViewMode('vi');
+    setEditorSubTab('edit');
+    setMobileView('editor');
+  }, []);
+
+  const handleAfterClearPreview = useCallback(() => {
+    setHasRunOnce(false);
+    setSrcDoc('');
+    setHoveredLine(null);
+  }, []);
+
+  const handleOpenTerminalPane = useCallback(() => {
+    setWebTerminalState('open');
+    setCliTerminalState('open');
+  }, []);
+
+  const {
+    localFolderName,
+    localFolderRoot,
+    dirtyFileIds,
+    isSyncingLocal,
+    isSavingLocal,
+    syncConfirmOpen,
+    setSyncConfirmOpen,
+    resetLocalWorkspaceState,
+    handleOpenLocalFolder,
+    handleSaveActiveToDisk,
+    handleSaveAllLocal,
+    performSyncLocalFolder,
+    handleRequestSyncLocalFolder,
+    handleDisconnectLocalFolder,
+    syncRenameOnDisk,
+    syncDeleteOnDisk,
+  } = useLocalWorkspace({
+    platform,
+    files,
+    activeFile,
+    setFiles,
+    setOpenIds,
+    setActiveId,
+    onAfterOpenFile: handleAfterOpenLocalFile,
+    onAfterClearPreview: handleAfterClearPreview,
+    onOpenTerminal: handleOpenTerminalPane,
+    themLog,
+  });
 
   // Khôi phục dự án từ IndexedDB v2 và kiểm tra hạn mức bộ nhớ bền vững
   useEffect(() => {
@@ -685,7 +716,22 @@ export default function App() {
   );
 
   const handleRenameFile = useCallback(
-    (id: string, newName: string) => {
+    async (id: string, newName: string) => {
+      const target = files.find((f) => f.id === id);
+      if (!target) return;
+
+      let nextLocalPath = target.localPath;
+      if (localFolderName && target.localPath) {
+        try {
+          nextLocalPath = await syncRenameOnDisk(target, newName);
+        } catch (err) {
+          const info = phanTichLoiQuyenTruyCap(err);
+          themLog('error', `Không đổi tên được "${target.name}" trên ổ đĩa: ${info.message}`);
+          handleOpenTerminalPane();
+          return;
+        }
+      }
+
       const isVnFile = newName.toLowerCase().endsWith('.vn');
       const universalLang = isVnFile ? undefined : nhanDienNgonNguTuTenFile(newName);
       const lang = isVnFile
@@ -694,7 +740,13 @@ export default function App() {
           ? 'python'
           : universalLang === 'html'
             ? 'html'
-            : 'javascript';
+            : universalLang === 'cpp'
+              ? 'cpp'
+              : universalLang === 'c'
+                ? 'c'
+                : universalLang === 'rust'
+                  ? 'rust'
+                  : 'javascript';
       setFiles((prev) =>
         prev.map((f) =>
           f.id === id
@@ -704,20 +756,39 @@ export default function App() {
                 targetLang: lang,
                 origin: isVnFile ? 'vn' : 'universal',
                 universalLang,
+                localPath: nextLocalPath,
                 updatedAt: Date.now(),
               }
             : f
         )
       );
-      themLog('system', `Đã đổi tên thành ${newName}`);
+      themLog(
+        'system',
+        localFolderName && target.localPath
+          ? `Đã đổi tên thành ${newName} (đã đồng bộ xuống ổ đĩa).`
+          : `Đã đổi tên thành ${newName}`
+      );
     },
-    [themLog]
+    [files, handleOpenTerminalPane, localFolderName, syncRenameOnDisk, themLog]
   );
 
-  const handleConfirmDeleteFile = useCallback(() => {
+  const handleConfirmDeleteFile = useCallback(async () => {
     if (!deleteTarget) return;
     const deletedId = deleteTarget.id;
     const deletedName = deleteTarget.name;
+    let deletedOnDisk = false;
+
+    if (localFolderName && deleteTarget.localPath) {
+      try {
+        deletedOnDisk = await syncDeleteOnDisk(deleteTarget);
+      } catch (err) {
+        const info = phanTichLoiQuyenTruyCap(err);
+        themLog('error', `Không xóa được "${deletedName}" trên ổ đĩa: ${info.message}`);
+        setDeleteTarget(null);
+        handleOpenTerminalPane();
+        return;
+      }
+    }
 
     setFiles((prev) => prev.filter((f) => f.id !== deletedId));
     setOpenIds((prev) => {
@@ -728,8 +799,11 @@ export default function App() {
       return next;
     });
     setDeleteTarget(null);
-    themLog('system', `Đã xóa tệp ${deletedName}`);
-  }, [deleteTarget, activeId, themLog]);
+    themLog(
+      'system',
+      deletedOnDisk ? `Đã xóa tệp ${deletedName} trên ổ đĩa.` : `Đã xóa tệp ${deletedName}`
+    );
+  }, [deleteTarget, activeId, handleOpenTerminalPane, localFolderName, syncDeleteOnDisk, themLog]);
 
   const handleConfirmClearProject = useCallback(() => {
     const count = files.length;
@@ -748,11 +822,7 @@ export default function App() {
     setDeleteTarget(null);
     setPendingImport(null);
     setClearProjectConfirmOpen(false);
-    setSyncConfirmOpen(false);
-    platform.disconnectDirectory();
-    setLocalFolderName(null);
-    setLocalFolderRoot(null);
-    setLocalDiskSignatures(new Map());
+    resetLocalWorkspaceState();
 
     savedSignaturesRef.current = new Map();
     setFiles([]);
@@ -771,7 +841,7 @@ export default function App() {
       savedSignaturesRef.current = emptySigs;
       void kiemTraVaBaoVeBoNho().then((quota) => setStorageInfo(quota));
     });
-  }, [files.length]);
+  }, [files.length, resetLocalWorkspaceState]);
 
   const handleRestoreSamples = useCallback(() => {
     const mau = taoDuAnMau();
@@ -1305,236 +1375,6 @@ export default function App() {
     },
     [sidebarOpen, sidebarTab]
   );
-
-  const dirtyFileIds = useMemo(() => {
-    if (!localFolderName) return new Set<string>();
-    return tinhTapTepChuaLuu(files, localDiskSignatures);
-  }, [files, localDiskSignatures, localFolderName]);
-
-  const handleOpenLocalFolder = useCallback(async () => {
-    if (!isTauriDesktop && !hoTroMoThuMucCucBo()) {
-      themLog(
-        'warn',
-        'Trình duyệt hiện tại không hỗ trợ mở thư mục trực tiếp (File System Access API). Hãy dùng Chrome/Edge trên máy tính hoặc nạp bằng nút Tải tệp / ZIP.'
-      );
-      setCliTerminalState('open');
-      setWebTerminalState('open');
-      return;
-    }
-
-    try {
-      setIsSyncingLocal(true);
-      const scanned = await platform.openDirectory();
-      if (!scanned) return;
-
-      const nextSigs = new Map<string, string>();
-      for (const f of scanned.files) {
-        nextSigs.set(f.id, bamNoiDungCucBo(f.content));
-      }
-
-      setLocalFolderName(scanned.folderName);
-      setLocalFolderRoot(scanned.rootPath);
-      setLocalDiskSignatures(nextSigs);
-      setFiles(scanned.files);
-
-      const firstFile =
-        scanned.files.find((f) => f.name.toLowerCase() === 'index.html') ??
-        scanned.files.find((f) => f.origin === 'universal' && f.universalLang) ??
-        scanned.files[0];
-
-      if (firstFile) {
-        setOpenIds([firstFile.id]);
-        setActiveId(firstFile.id);
-        setCodeViewMode('vi');
-        setEditorSubTab('edit');
-        setMobileView('editor');
-      } else {
-        setOpenIds([]);
-        setActiveId('');
-      }
-      setHasRunOnce(false);
-      setSrcDoc('');
-      setHoveredLine(null);
-
-      const skippedParts: string[] = [];
-      if (scanned.skippedDirs > 0) skippedParts.push(`${scanned.skippedDirs} thư mục nặng`);
-      if (scanned.skippedBinary > 0) skippedParts.push(`${scanned.skippedBinary} tệp nhị phân/ảnh`);
-      if (scanned.skippedTooLarge > 0) skippedParts.push(`${scanned.skippedTooLarge} tệp >2MB`);
-      const skippedNote = skippedParts.length > 0 ? ` (đã bỏ qua ${skippedParts.join(', ')})` : '';
-      const modeHint = isTauriDesktop
-        ? 'Terminal thật (PTY) đã sẵn sàng trong thư mục này — Ctrl+S tự chuyển mã gốc và ghi xuống đĩa.'
-        : 'Nhấn Ctrl+S để ghi trực tiếp ra ổ đĩa.';
-      themLog(
-        'system',
-        `Đã gắn thư mục cục bộ "${scanned.folderName}" với ${scanned.files.length} tệp${skippedNote}. ${modeHint}`
-      );
-      for (const w of scanned.warnings) {
-        themLog('warn', w);
-      }
-    } catch (err) {
-      const info = phanTichLoiQuyenTruyCap(err);
-      if (info.code === 'cancelled') return;
-      themLog('error', info.message);
-      setWebTerminalState('open');
-      setCliTerminalState('open');
-    } finally {
-      setIsSyncingLocal(false);
-    }
-  }, [isTauriDesktop, platform, themLog]);
-
-  const ghiMotTepRaDia = useCallback(
-    async (file: ProjectFile): Promise<{ saved: boolean; path: string; sig?: string }> => {
-      if (!platform.getCurrentDirectory()) return { saved: false, path: '' };
-
-      const relPath = file.localPath || ghepDuongDanTuongDoi(file.folder, file.name);
-      if (!relPath) return { saved: false, path: '' };
-
-      // Luôn chuyển mã về mã gốc chuẩn (tiếng Anh) trước khi ghi đè ra ổ đĩa
-      // để terminal cục bộ (cargo run, rustc, python, node, go run, ./gradlew) chạy đúng.
-      const contentToWrite = chuyenDoiDeLuuRaDia(file);
-      await platform.writeFile(relPath, contentToWrite);
-      return { saved: true, path: relPath, sig: bamNoiDungCucBo(contentToWrite) };
-    },
-    [platform]
-  );
-
-  const handleSaveActiveToDisk = useCallback(async () => {
-    if (!platform.getCurrentDirectory() || !activeFile) return;
-    setIsSavingLocal(true);
-    try {
-      const result = await ghiMotTepRaDia(activeFile);
-      if (!result.saved || !result.sig) return;
-
-      if (!activeFile.localPath) {
-        setFiles((prev) =>
-          prev.map((f) => (f.id === activeFile.id ? { ...f, localPath: result.path } : f))
-        );
-      }
-      setLocalDiskSignatures((prev) => {
-        const next = new Map(prev);
-        next.set(activeFile.id, result.sig!);
-        return next;
-      });
-      themLog('system', `Đã lưu "${result.path}" ra thư mục cục bộ.`);
-    } catch (err) {
-      const info = phanTichLoiQuyenTruyCap(err);
-      themLog('error', `Không lưu được "${activeFile.name}": ${info.message}`);
-      setWebTerminalState('open');
-      setCliTerminalState('open');
-    } finally {
-      setIsSavingLocal(false);
-    }
-  }, [activeFile, ghiMotTepRaDia, platform, themLog]);
-
-  const handleSaveAllLocal = useCallback(async () => {
-    if (!platform.getCurrentDirectory()) return;
-    const targets = files.filter((f) => dirtyFileIds.has(f.id));
-    if (targets.length === 0) return;
-
-    setIsSavingLocal(true);
-    const updatedSigs = new Map(localDiskSignatures);
-    const addedPaths = new Map<string, string>();
-    let okCount = 0;
-    let failCount = 0;
-
-    try {
-      for (const file of targets) {
-        try {
-          const result = await ghiMotTepRaDia(file);
-          if (result.saved && result.sig) {
-            updatedSigs.set(file.id, result.sig);
-            if (!file.localPath) addedPaths.set(file.id, result.path);
-            okCount += 1;
-          }
-        } catch (err) {
-          failCount += 1;
-          const info = phanTichLoiQuyenTruyCap(err);
-          themLog('error', `Lỗi lưu "${file.name}": ${info.message}`);
-        }
-      }
-      setLocalDiskSignatures(updatedSigs);
-      if (addedPaths.size > 0) {
-        setFiles((prev) =>
-          prev.map((f) =>
-            addedPaths.has(f.id) ? { ...f, localPath: addedPaths.get(f.id) } : f
-          )
-        );
-      }
-      themLog(
-        failCount > 0 ? 'warn' : 'system',
-        `Đã lưu ${okCount}/${targets.length} tệp ra thư mục cục bộ${failCount > 0 ? ` (${failCount} lỗi)` : ''}.`
-      );
-    } finally {
-      setIsSavingLocal(false);
-    }
-  }, [dirtyFileIds, files, ghiMotTepRaDia, localDiskSignatures, platform, themLog]);
-
-  const performSyncLocalFolder = useCallback(async () => {
-    if (!platform.getCurrentDirectory()) return;
-    setSyncConfirmOpen(false);
-    setIsSyncingLocal(true);
-    try {
-      const existingIdsByPath = new Map<string, string>();
-      for (const f of files) {
-        if (f.localPath) existingIdsByPath.set(f.localPath, f.id);
-      }
-      const scanned = await platform.syncDirectory(existingIdsByPath);
-      if (!scanned) return;
-
-      const nextSigs = new Map<string, string>();
-      for (const f of scanned.files) {
-        nextSigs.set(f.id, bamNoiDungCucBo(f.content));
-      }
-
-      const nextIds = new Set(scanned.files.map((f) => f.id));
-
-      setLocalFolderRoot(scanned.rootPath);
-      setLocalDiskSignatures(nextSigs);
-      setFiles(scanned.files);
-      setOpenIds((prev) => prev.filter((id) => nextIds.has(id)));
-      setActiveId((prev) => (nextIds.has(prev) ? prev : scanned.files[0]?.id ?? ''));
-      setHasRunOnce(false);
-      setSrcDoc('');
-
-      themLog(
-        'system',
-        `Đã đồng bộ lại "${scanned.folderName}": ${scanned.files.length} tệp (+${scanned.addedCount} mới, -${scanned.removedCount} đã xóa).`
-      );
-      for (const w of scanned.warnings) {
-        themLog('warn', w);
-      }
-    } catch (err) {
-      const info = phanTichLoiQuyenTruyCap(err);
-      themLog('error', `Không đồng bộ được thư mục: ${info.message}`);
-      setWebTerminalState('open');
-      setCliTerminalState('open');
-    } finally {
-      setIsSyncingLocal(false);
-    }
-  }, [files, platform, themLog]);
-
-  const handleRequestSyncLocalFolder = useCallback(() => {
-    if (!platform.getCurrentDirectory()) return;
-    if (dirtyFileIds.size > 0) {
-      setSyncConfirmOpen(true);
-      return;
-    }
-    void performSyncLocalFolder();
-  }, [dirtyFileIds.size, performSyncLocalFolder, platform]);
-
-  const handleDisconnectLocalFolder = useCallback(() => {
-    const oldName = localFolderName;
-    platform.disconnectDirectory();
-    setLocalFolderName(null);
-    setLocalFolderRoot(null);
-    setLocalDiskSignatures(new Map());
-    setSyncConfirmOpen(false);
-    setFiles((prev) => prev.map((f) => (f.localPath ? { ...f, localPath: undefined } : f)));
-    themLog(
-      'system',
-      `Đã ngắt kết nối thư mục "${oldName ?? ''}". Các tệp hiện tại vẫn an toàn trong IndexedDB.`
-    );
-  }, [localFolderName, platform, themLog]);
 
   useGlobalShortcuts({
     onRun: handleRun,
@@ -2249,11 +2089,13 @@ export default function App() {
         title="Xóa tệp khỏi dự án?"
         description={
           deleteTarget
-            ? `Bạn có chắc muốn xóa "${deleteTarget.name}"? Thao tác này sẽ xóa tệp khỏi bộ nhớ trình duyệt (IndexedDB).`
+            ? localFolderName && deleteTarget.localPath
+              ? `Bạn có chắc muốn xóa "${deleteTarget.name}"? Thao tác này sẽ xóa trực tiếp tệp trên ổ đĩa trong thư mục "${localFolderName}".`
+              : `Bạn có chắc muốn xóa "${deleteTarget.name}"? Thao tác này sẽ xóa tệp khỏi bộ nhớ trình duyệt (IndexedDB).`
             : ''
         }
         confirmLabel="Xóa tệp"
-        onConfirm={handleConfirmDeleteFile}
+        onConfirm={() => void handleConfirmDeleteFile()}
         onCancel={() => setDeleteTarget(null)}
       />
 

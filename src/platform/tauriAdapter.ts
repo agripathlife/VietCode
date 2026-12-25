@@ -172,6 +172,42 @@ export function taoTauriAdapter(deps: TauriAdapterDeps = {}): PlatformAdapter {
       });
     },
 
+    async deleteFile(relativePath: string): Promise<void> {
+      if (!rootPath) {
+        throw new Error('Chưa mở thư mục dự án trên máy tính.');
+      }
+      const cleanPath = chuanHoaDuongDanTep(relativePath);
+      if (!cleanPath) {
+        throw new Error('Đường dẫn tệp không hợp lệ.');
+      }
+      const invoke = await getInvoke();
+      await invoke<void>('fs_delete_file', {
+        rootPath,
+        relativePath: cleanPath,
+      });
+      lastPaths.delete(cleanPath);
+    },
+
+    async renameFile(oldRelativePath: string, newRelativePath: string): Promise<void> {
+      if (!rootPath) {
+        throw new Error('Chưa mở thư mục dự án trên máy tính.');
+      }
+      const oldClean = chuanHoaDuongDanTep(oldRelativePath);
+      const newClean = chuanHoaDuongDanTep(newRelativePath);
+      if (!oldClean || !newClean) {
+        throw new Error('Đường dẫn tệp cũ hoặc mới không hợp lệ.');
+      }
+      if (oldClean === newClean) return;
+      const invoke = await getInvoke();
+      await invoke<void>('fs_rename_file', {
+        rootPath,
+        oldRelativePath: oldClean,
+        newRelativePath: newClean,
+      });
+      lastPaths.delete(oldClean);
+      lastPaths.add(newClean);
+    },
+
     async syncDirectory(
       existingIdsByPath?: ReadonlyMap<string, string>
     ): Promise<SyncedDirectoryResult | null> {

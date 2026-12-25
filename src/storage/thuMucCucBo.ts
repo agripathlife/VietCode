@@ -38,6 +38,7 @@ const DUOI_MA_NGUON_PHO_QUAT = new Set([
   '.rs',
   '.c', '.h',
   '.cpp', '.cc', '.cxx', '.hpp', '.hh', '.hxx',
+  '.ino', '.pde',
   '.sql',
   '.go',
   '.sh', '.bash', '.zsh',
@@ -69,6 +70,7 @@ export interface TepCucBoDirHandle {
   values: () => AsyncIterable<TepCucBoHandle>;
   getDirectoryHandle?: (name: string, opts?: { create?: boolean }) => Promise<TepCucBoDirHandle>;
   getFileHandle?: (name: string, opts?: { create?: boolean }) => Promise<TepCucBoFileHandle>;
+  removeEntry?: (name: string, opts?: { recursive?: boolean }) => Promise<void>;
   queryPermission?: (opts?: TepCucBoQuyenOptions) => Promise<PermissionState>;
   requestPermission?: (opts?: TepCucBoQuyenOptions) => Promise<PermissionState>;
 }
@@ -156,6 +158,101 @@ export function nenBoQuaThuMucCucBo(dirName: string): boolean {
   const clean = dirName.trim().toLowerCase();
   if (!clean) return true;
   return THU_MUC_BO_QUA_MAC_DINH.has(clean);
+}
+
+export interface QuyTacGitignore {
+  pattern: string;
+  negated: boolean;
+  dirOnly: boolean;
+  rooted: boolean;
+  regex: RegExp;
+}
+
+function bienDoiGlobSangRegex(glob: string, rooted: boolean): RegExp {
+  let expr = '';
+  for (let i = 0; i < glob.length; i += 1) {
+    const ch = glob[i];
+    const next = glob[i + 1];
+    if (ch === '*' && next === '*') {
+      expr += '.*';
+      i += 1;
+      if (glob[i + 1] === '/') i += 1;
+    } else if (ch === '*') {
+      expr += '[^/]*';
+    } else if (ch === '?') {
+      expr += '[^/]';
+    } else if (/[.+^${}()|[\]\\]/.test(ch)) {
+      expr += `\\${ch}`;
+    } else {
+      expr += ch;
+    }
+  }
+  const prefix = rooted ? '^' : '(?:^|.*/)';
+  return new RegExp(`${prefix}${expr}(?:/.*)?$`);
+}
+
+/**
+ * Phân tích tệp .gitignore cơ bản (hỗ trợ comment #, bỏ qua thư mục kết thúc '/',
+ * neo đầu dòng '/', wildcard '*', '**', '?' và phủ định '!').
+ */
+export function phanTichQuyTacGitignore(rawText: string): QuyTacGitignore[] {
+  const rules: QuyTacGitignore[] = [];
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    let line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+
+    let negated = false;
+    if (line.startsWith('!')) {
+      negated = true;
+      line = line.slice(1).trim();
+    }
+    if (!line) continue;
+
+    const dirOnly = line.endsWith('/');
+    if (dirOnly) line = line.slice(0, -1);
+
+    const rooted = line.startsWith('/');
+    if (rooted) line = line.slice(1);
+    if (!line) continue;
+
+    const hasSlash = line.includes('/');
+    rules.push({
+      pattern: line,
+      negated,
+      dirOnly,
+      rooted: rooted || hasSlash,
+      regex: bienDoiGlobSangRegex(line, rooted || hasSlash),
+    });
+  }
+  return rules;
+}
+
+/**
+ * Kiểm tra một đường dẫn tương đối có bị bỏ qua theo tập quy tắc .gitignore hay không.
+ * Quy tắc khớp sau cùng sẽ thắng (giống hành vi cơ bản của Git).
+ */
+export function khopQuyTacGitignore(
+  relativePath: string,
+  isDir: boolean,
+  rules: readonly QuyTacGitignore[]
+): boolean {
+  const clean = chuanHoaDuongDanTuongDoi(relativePath);
+  if (!clean || rules.length === 0) return false;
+
+  let ignored = false;
+  for (const rule of rules) {
+    if (rule.dirOnly && !isDir && !rule.regex.test(`${clean}/`)) {
+      // Với quy tắc chỉ thư mục (ví dụ "logs/"), tệp con bên trong "logs/a.txt" vẫn phải khớp
+      const parentPrefix = `${clean.split('/').slice(0, -1).join('/')}`;
+      if (!parentPrefix || !rule.regex.test(parentPrefix)) continue;
+      ignored = !rule.negated;
+      continue;
+    }
+    if (rule.regex.test(clean)) {
+      ignored = !rule.negated;
+    }
+  }
+  return ignored;
 }
 
 function layDuoiTep(name: string): string {
@@ -300,7 +397,15 @@ function suyLuanTargetLang(fileName: string): TargetLang {
     return 'html';
   }
   if (lower.endsWith('.rs.vn')) return 'rust';
-  if (lower.endsWith('.cpp.vn')) return 'cpp';
+  if (
+    lower.endsWith('.cpp.vn') ||
+    lower.endsWith('.ino.vn') ||
+    lower.endsWith('.pde.vn') ||
+    lower.endsWith('.ino') ||
+    lower.endsWith('.pde')
+  ) {
+    return 'cpp';
+  }
   if (lower.endsWith('.c.vn')) return 'c';
   return 'javascript';
 }
@@ -459,11 +564,13 @@ export async function quetThuMucCucBo(
     maxBytes?: number;
     maxFiles?: number;
     existingIdsByPath?: ReadonlyMap<string, string>;
+    respectGitignore?: boolean;
   } = {}
 ): Promise<KetQuaQuetThuMuc> {
   const maxBytes = options.maxBytes ?? GIOI_HAN_BYTE_TEP_CUC_BO;
   const maxFiles = options.maxFiles ?? GIOI_HAN_SO_TEP_CUC_BO;
   const existingIdsByPath = options.existingIdsByPath;
+  const respectGitignore = options.respectGitignore ?? true;
 
   const files: ProjectFile[] = [];
   const handleMap = new Map<string, TepCucBoFileHandle>();
@@ -475,6 +582,20 @@ export async function quetThuMucCucBo(
   let truncated = false;
 
   const decoder = new TextDecoder('utf-8', { fatal: false });
+  let gitignoreRules: QuyTacGitignore[] = [];
+
+  if (respectGitignore && typeof rootHandle.getFileHandle === 'function') {
+    try {
+      const giHandle = await rootHandle.getFileHandle('.gitignore');
+      const giFile = await giHandle.getFile();
+      if (giFile.size <= 256 * 1024) {
+        const giText = decoder.decode(await giFile.arrayBuffer());
+        gitignoreRules = phanTichQuyTacGitignore(giText);
+      }
+    } catch {
+      // Không có .gitignore hoặc không đọc được thì dùng bộ lọc mặc định
+    }
+  }
 
   const walk = async (dir: TepCucBoDirHandle, prefix: string): Promise<void> => {
     for await (const entry of dir.values()) {
@@ -484,12 +605,15 @@ export async function quetThuMucCucBo(
       }
 
       if (entry.kind === 'directory') {
-        if (nenBoQuaThuMucCucBo(entry.name)) {
+        const nextPrefix = ghepDuongDanTuongDoi(prefix, entry.name);
+        if (!nextPrefix) continue;
+        if (
+          nenBoQuaThuMucCucBo(entry.name) ||
+          (gitignoreRules.length > 0 && khopQuyTacGitignore(nextPrefix, true, gitignoreRules))
+        ) {
           skippedDirs += 1;
           continue;
         }
-        const nextPrefix = ghepDuongDanTuongDoi(prefix, entry.name);
-        if (!nextPrefix) continue;
         await walk(entry, nextPrefix);
         if (truncated) return;
         continue;
@@ -497,6 +621,15 @@ export async function quetThuMucCucBo(
 
       const relPath = ghepDuongDanTuongDoi(prefix, entry.name);
       if (!relPath) continue;
+
+      if (
+        relPath !== '.gitignore' &&
+        gitignoreRules.length > 0 &&
+        khopQuyTacGitignore(relPath, false, gitignoreRules)
+      ) {
+        skippedSystem += 1;
+        continue;
+      }
 
       const preCheck = nenBoQuaTepCucBo(entry.name, 0, maxBytes);
       if (preCheck.skip) {
@@ -606,3 +739,77 @@ export async function taoHoacLayHandleTep(
   }
   return currentDir.getFileHandle(fileName, { create: true });
 }
+
+/**
+ * Xóa một tệp theo đường dẫn tương đối dưới thư mục gốc cục bộ.
+ */
+export async function xoaTepTrenDia(
+  rootHandle: TepCucBoDirHandle,
+  relativePath: string
+): Promise<void> {
+  const clean = chuanHoaDuongDanTuongDoi(relativePath);
+  if (!clean) {
+    throw new Error('Đường dẫn tệp không hợp lệ.');
+  }
+  const parts = clean.split('/');
+  const fileName = parts.pop()!;
+
+  let currentDir = rootHandle;
+  for (const part of parts) {
+    if (typeof currentDir.getDirectoryHandle !== 'function') {
+      throw new Error('Thư mục cục bộ hiện tại không hỗ trợ duyệt thư mục con.');
+    }
+    currentDir = await currentDir.getDirectoryHandle(part, { create: false });
+  }
+
+  if (typeof currentDir.removeEntry !== 'function') {
+    throw new Error('Trình duyệt hiện tại không hỗ trợ xóa tệp trực tiếp trong thư mục.');
+  }
+  await currentDir.removeEntry(fileName);
+}
+
+/**
+ * Đổi tên (hoặc di chuyển) tệp trên đĩa bằng cách đọc nội dung → ghi tệp mới → xóa tệp cũ
+ * để tương thích mọi trình duyệt hỗ trợ File System Access API (kể cả khi chưa có handle.move).
+ */
+export async function doiTenTepTrenDia(
+  rootHandle: TepCucBoDirHandle,
+  oldRelativePath: string,
+  newRelativePath: string,
+  existingHandle?: TepCucBoFileHandle
+): Promise<TepCucBoFileHandle> {
+  const oldClean = chuanHoaDuongDanTuongDoi(oldRelativePath);
+  const newClean = chuanHoaDuongDanTuongDoi(newRelativePath);
+  if (!oldClean || !newClean) {
+    throw new Error('Đường dẫn tệp cũ hoặc mới không hợp lệ.');
+  }
+  if (oldClean === newClean) {
+    if (existingHandle) return existingHandle;
+    return taoHoacLayHandleTep(rootHandle, oldClean);
+  }
+
+  let sourceHandle = existingHandle;
+  if (!sourceHandle) {
+    const parts = oldClean.split('/');
+    const fileName = parts.pop()!;
+    let currentDir = rootHandle;
+    for (const part of parts) {
+      if (typeof currentDir.getDirectoryHandle !== 'function') {
+        throw new Error('Thư mục cục bộ hiện tại không hỗ trợ duyệt thư mục con.');
+      }
+      currentDir = await currentDir.getDirectoryHandle(part, { create: false });
+    }
+    if (typeof currentDir.getFileHandle !== 'function') {
+      throw new Error('Thư mục cục bộ hiện tại không hỗ trợ đọc tệp gốc để đổi tên.');
+    }
+    sourceHandle = await currentDir.getFileHandle(fileName, { create: false });
+  }
+
+  const file = await sourceHandle.getFile();
+  const content = new TextDecoder('utf-8', { fatal: false }).decode(await file.arrayBuffer());
+  const nextHandle = await taoHoacLayHandleTep(rootHandle, newClean);
+  await ghiTepVaoDia(nextHandle, content);
+  await xoaTepTrenDia(rootHandle, oldClean);
+  return nextHandle;
+}
+
