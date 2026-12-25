@@ -3,6 +3,10 @@ import pythonProfileRaw from './profiles/python.json';
 import rustProfileRaw from './profiles/rust.json';
 import cProfileRaw from './profiles/c.json';
 import cppProfileRaw from './profiles/cpp.json';
+import sqlProfileRaw from './profiles/sql.json';
+import goProfileRaw from './profiles/go.json';
+import shellProfileRaw from './profiles/shell.json';
+import kotlinProfileRaw from './profiles/kotlin.json';
 import type { UniversalLang } from '../../types';
 import { chuyenHtmlCss, chuyenKhoiCss } from '../htmlCssTranspiler';
 import type { LanguageProfile, UniversalToken, UniversalTransformResult } from './schema';
@@ -12,6 +16,10 @@ const PYTHON_PROFILE = pythonProfileRaw as LanguageProfile;
 const RUST_PROFILE = rustProfileRaw as LanguageProfile;
 const C_PROFILE = cProfileRaw as LanguageProfile;
 const CPP_PROFILE = cppProfileRaw as LanguageProfile;
+const SQL_PROFILE = sqlProfileRaw as LanguageProfile;
+const GO_PROFILE = goProfileRaw as LanguageProfile;
+const SHELL_PROFILE = shellProfileRaw as LanguageProfile;
+const KOTLIN_PROFILE = kotlinProfileRaw as LanguageProfile;
 
 // TypeScript dùng chung bảng từ khóa với Web (JS/TS) và chỉ khác metadata
 const TS_PROFILE: LanguageProfile = {
@@ -53,6 +61,10 @@ export const DANH_SACH_PROFILE: LanguageProfile[] = [
   RUST_PROFILE,
   C_PROFILE,
   CPP_PROFILE,
+  SQL_PROFILE,
+  GO_PROFILE,
+  SHELL_PROFILE,
+  KOTLIN_PROFILE,
 ];
 
 const PROFILE_MAP: Record<UniversalLang, LanguageProfile> = {
@@ -64,6 +76,10 @@ const PROFILE_MAP: Record<UniversalLang, LanguageProfile> = {
   rust: RUST_PROFILE,
   c: C_PROFILE,
   cpp: CPP_PROFILE,
+  sql: SQL_PROFILE,
+  go: GO_PROFILE,
+  shell: SHELL_PROFILE,
+  kotlin: KOTLIN_PROFILE,
 };
 
 interface CompiledLookup {
@@ -107,6 +123,10 @@ export function nhanDienNgonNguTuTenFile(fileName: string): UniversalLang {
     return 'cpp';
   }
   if (lower.endsWith('.c') || lower.endsWith('.h')) return 'c';
+  if (lower.endsWith('.sql')) return 'sql';
+  if (lower.endsWith('.go')) return 'go';
+  if (lower.endsWith('.sh') || lower.endsWith('.bash') || lower.endsWith('.zsh')) return 'shell';
+  if (lower.endsWith('.kt') || lower.endsWith('.kts')) return 'kotlin';
   if (lower.endsWith('.py') || lower.endsWith('.pyw')) return 'python';
   if (lower.endsWith('.ts') || lower.endsWith('.tsx')) return 'typescript';
   if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
@@ -185,12 +205,34 @@ export function tokenizeUniversal(source: string, lang: UniversalLang): Universa
       }
     }
 
-    // Comment Python (#)
+    // Comment Python / Shell (#)
     if (profile.commentStyle === 'python' && ch === '#') {
       let buf = '';
       while (i < source.length && peek() !== '\n') buf += advance();
       push('comment', buf, startLine);
       continue;
+    }
+
+    // Comment SQL (-- và /* ... */)
+    if (profile.commentStyle === 'sql') {
+      if (ch === '-' && peek(1) === '-') {
+        let buf = '';
+        while (i < source.length && peek() !== '\n') buf += advance();
+        push('comment', buf, startLine);
+        continue;
+      }
+      if (ch === '/' && peek(1) === '*') {
+        let buf = advance() + advance();
+        while (i < source.length) {
+          if (peek() === '*' && peek(1) === '/') {
+            buf += advance() + advance();
+            break;
+          }
+          buf += advance();
+        }
+        push('comment', buf, startLine);
+        continue;
+      }
     }
 
     // Chỉ thị tiền xử lý C / C++: chỉ ánh xạ từ khóa ngay sau `#`, bỏ qua tên file header `<stdio.h>`
@@ -301,8 +343,11 @@ export function tokenizeUniversal(source: string, lang: UniversalLang): Universa
       }
     }
 
-    // Chuỗi ba nháy của Python ("""...""" hoặc '''...''')
-    if (lang === 'python' && (ch === '"' || ch === "'") && peek(1) === ch && peek(2) === ch) {
+    // Chuỗi ba nháy của Python ("""...""" / '''...''') và chuỗi raw ba nháy kép của Kotlin ("""...""")
+    if (
+      (lang === 'python' && (ch === '"' || ch === "'") && peek(1) === ch && peek(2) === ch) ||
+      (lang === 'kotlin' && ch === '"' && peek(1) === '"' && peek(2) === '"')
+    ) {
       const q = ch;
       let buf = advance() + advance() + advance();
       while (i < source.length) {
@@ -407,7 +452,14 @@ function transformCodeTokens(
 
       // Không dịch khóa object literal hoặc tên thuộc tính ngay sau dấu chấm
       // (riêng macro Rust println! hay std::cout có '!' / '::' nên vẫn được dịch chính xác 1-1!)
-      const mapped = !isPropertyAccess && !isObjectKey ? map.get(key) : undefined;
+      // Với SQL khi đọc sang tiếng Việt, hỗ trợ cả từ khóa viết thường lẫn viết hoa (như SELECT / select).
+      const direct = !isPropertyAccess && !isObjectKey ? map.get(key) : undefined;
+      const mapped =
+        direct !== undefined
+          ? direct
+          : !isPropertyAccess && !isObjectKey && lang === 'sql' && direction === 'to-vi'
+            ? map.get(key.toUpperCase())
+            : undefined;
       if (mapped !== undefined) {
         output += mapped;
         replacedCount += 1;

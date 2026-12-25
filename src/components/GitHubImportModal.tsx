@@ -87,7 +87,7 @@ export const GitHubImportModal: React.FC<GitHubImportModalProps> = ({
             ? ` (đã bỏ qua ${loaded.skippedLargeCount} tệp lớn hơn 1 MB)`
             : '';
         setError(
-          `Không tìm thấy tệp mã nguồn được hỗ trợ (JS/TS/HTML/CSS/Python/Rust/C/C++) trong repo này${extra}.`
+          `Không tìm thấy tệp mã nguồn được hỗ trợ (JS/TS/HTML/CSS/Python/Rust/C/C++/SQL/Go/Shell/Kotlin) trong repo này${extra}.`
         );
         return;
       }
@@ -253,7 +253,7 @@ export const GitHubImportModal: React.FC<GitHubImportModalProps> = ({
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           <p className="text-xs leading-relaxed text-gray-400">
             Dán đường dẫn repo GitHub công khai bất kỳ để nạp cả repo (không giới hạn 25 tệp). Mọi
-            mã <strong className="text-gray-200">Web (JS/TS/HTML/CSS), Python, Rust, C, C++</strong>{' '}
+            mã <strong className="text-gray-200">Web (JS/TS/HTML/CSS), Python, Rust, C, C++, SQL, Go, Shell, Kotlin</strong>{' '}
             được hiển thị 2 chiều bằng tiếng Việt có dấu; mã gốc vẫn giữ nguyên 100%.
           </p>
 
@@ -397,7 +397,7 @@ export const GitHubImportModal: React.FC<GitHubImportModalProps> = ({
               <div>
                 <p className="text-xs font-medium text-gray-200">Thử ngay không cần mạng</p>
                 <p className="text-[11px] text-gray-500">
-                  Nạp thư mục mẫu gồm Rust, C, C++ và TypeScript để kiểm chứng chuyển đổi 2 chiều.
+                  Nạp thư mục mẫu gồm Rust, C, C++, TS, SQL, Go, Shell và Kotlin để kiểm chứng chuyển đổi 2 chiều.
                 </p>
               </div>
               <button
@@ -410,7 +410,7 @@ export const GitHubImportModal: React.FC<GitHubImportModalProps> = ({
                 className="flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-200 transition-colors hover:bg-[#2f3442] disabled:opacity-50"
               >
                 <Layers className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                <span>Nạp mẫu Rust, C, C++, TS</span>
+                <span>Nạp 8 tệp mẫu ngoại tuyến</span>
               </button>
             </div>
           </div>

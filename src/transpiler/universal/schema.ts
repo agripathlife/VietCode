@@ -17,7 +17,7 @@ export interface LanguageProfile {
   shortLabel: string;
   extensions: string[];
   monacoLanguage: string;
-  commentStyle: 'c' | 'python' | 'html';
+  commentStyle: 'c' | 'python' | 'html' | 'sql';
   hasPreprocessor?: boolean;
   /** Có chạy trực tiếp client-side trong trình duyệt hay không */
   runtime: 'iframe-js' | 'iframe-html' | 'pyodide' | 'external';

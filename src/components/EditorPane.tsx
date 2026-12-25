@@ -43,6 +43,7 @@ interface EditorPaneProps {
   onRunShortcut: () => void;
   onQuickOpenShortcut: () => void;
   onGlobalSearchShortcut: () => void;
+  onSaveShortcut?: () => void;
 }
 
 function monacoLangForTarget(lang: TargetLang): string {
@@ -75,6 +76,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
       onRunShortcut,
       onQuickOpenShortcut,
       onGlobalSearchShortcut,
+      onSaveShortcut,
     },
     ref
   ) => {
@@ -89,6 +91,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
     const runShortcutRef = useRef(onRunShortcut);
     const quickOpenRef = useRef(onQuickOpenShortcut);
     const globalSearchRef = useRef(onGlobalSearchShortcut);
+    const saveShortcutRef = useRef(onSaveShortcut);
 
     const [contextMenu, setContextMenu] = useState<ContextMenuState>({ open: false, x: 0, y: 0 });
     const [editorReady, setEditorReady] = useState(false);
@@ -139,7 +142,8 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
       runShortcutRef.current = onRunShortcut;
       quickOpenRef.current = onQuickOpenShortcut;
       globalSearchRef.current = onGlobalSearchShortcut;
-    }, [onRunShortcut, onQuickOpenShortcut, onGlobalSearchShortcut]);
+      saveShortcutRef.current = onSaveShortcut;
+    }, [onRunShortcut, onQuickOpenShortcut, onGlobalSearchShortcut, onSaveShortcut]);
 
     useEffect(() => {
       khoiTaoMonacoNoiBo();
@@ -512,6 +516,9 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                         globalSearchRef.current();
                       }
                     );
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+                      saveShortcutRef.current?.();
+                    });
                     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Equal, () =>
                       doiCoChu(BUOC_CO_CHU)
                     );

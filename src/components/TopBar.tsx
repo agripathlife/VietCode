@@ -11,6 +11,7 @@ interface TopBarProps {
   isRunningPython: boolean;
   isRunning: boolean;
   storageInfo: ThongTinBoNho;
+  fileCount: number;
   onTargetLangChange: (lang: TargetLang) => void;
   onRun: () => void;
   onStop: () => void;
@@ -18,6 +19,7 @@ interface TopBarProps {
   onOpenQuickOpen: () => void;
   onOpenGlobalSearch: () => void;
   onOpenGitHub: () => void;
+  onRequestClearProject: () => void;
   onOpenShortcuts: () => void;
 }
 
@@ -31,6 +33,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   isRunningPython,
   isRunning,
   storageInfo,
+  fileCount,
   onTargetLangChange,
   onRun,
   onStop,
@@ -38,6 +41,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenQuickOpen,
   onOpenGlobalSearch,
   onOpenGitHub,
+  onRequestClearProject,
   onOpenShortcuts,
 }) => {
   const universalProfile = universalLang ? layProfileNgonNgu(universalLang) : null;
@@ -118,10 +122,12 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <OverflowMenu
           storageInfo={storageInfo}
+          fileCount={fileCount}
           onExportZip={onExportZip}
           onOpenQuickOpen={onOpenQuickOpen}
           onOpenGlobalSearch={onOpenGlobalSearch}
           onOpenGitHub={onOpenGitHub}
+          onRequestClearProject={onRequestClearProject}
           onOpenShortcuts={onOpenShortcuts}
         />
       </div>

@@ -56,6 +56,7 @@ function taoChuKyTep(file: ProjectFile): string {
     file.targetLang,
     file.origin ?? '',
     file.universalLang ?? '',
+    file.localPath ?? '',
     gh,
     file.content.length,
     bamNoiDungNhe(file.content),
@@ -169,12 +170,16 @@ async function hoanTatSnapshot(savedFiles: ProjectFile[]): Promise<WorkspaceSnap
 export async function taiDuAnTuIndexedDB(): Promise<WorkspaceSnapshot> {
   try {
     const fileIds = await get<string[]>(KHOA_FILE_IDS_V2);
-    if (Array.isArray(fileIds) && fileIds.length > 0) {
+    if (Array.isArray(fileIds)) {
+      if (fileIds.length === 0) {
+        return { files: [], openIds: [], activeId: '' };
+      }
       const loaded = await Promise.all(fileIds.map((id) => get<ProjectFile>(khoaTep(id))));
       const savedFiles = loaded.filter((f): f is ProjectFile => Boolean(f && f.id));
       if (savedFiles.length > 0) {
         return await hoanTatSnapshot(savedFiles);
       }
+      return { files: [], openIds: [], activeId: '' };
     }
 
     // Di trú dữ liệu từ khóa mảng đơn cũ (v1) sang lưu riêng từng tệp (v2)
@@ -238,6 +243,39 @@ export async function luuDuAnVaoIndexedDB(
     console.warn('Không thể lưu IndexedDB:', err);
   }
   return nextSignatures;
+}
+
+/**
+ * Xóa sạch toàn bộ tệp của dự án trong IndexedDB và ghi nhận mảng rỗng `[]`
+ * để khi tải lại trang không bị tự động khôi phục các tệp mẫu cũ.
+ */
+export async function xoaSachDuAnTrongIndexedDB(
+  prevSignatures?: Map<string, string>
+): Promise<Map<string, string>> {
+  try {
+    const storedIds = await get<string[]>(KHOA_FILE_IDS_V2).catch(() => undefined);
+    const idsToDelete = new Set<string>();
+    if (prevSignatures) {
+      for (const id of prevSignatures.keys()) idsToDelete.add(id);
+    }
+    if (Array.isArray(storedIds)) {
+      for (const id of storedIds) idsToDelete.add(id);
+    }
+
+    const ops: Promise<unknown>[] = [
+      set(KHOA_FILE_IDS_V2, []),
+      set(KHOA_OPEN_IDS, []),
+      set(KHOA_ACTIVE_ID, ''),
+      del(KHOA_FILES_LEGACY),
+    ];
+    for (const id of idsToDelete) {
+      ops.push(del(khoaTep(id)));
+    }
+    await Promise.all(ops);
+  } catch (err) {
+    console.warn('Không thể dọn sạch IndexedDB:', err);
+  }
+  return new Map();
 }
 
 /**

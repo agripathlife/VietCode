@@ -8,7 +8,11 @@ export type UniversalLang =
   | 'python'
   | 'rust'
   | 'c'
-  | 'cpp';
+  | 'cpp'
+  | 'sql'
+  | 'go'
+  | 'shell'
+  | 'kotlin';
 
 export type IdentifierMode = 'khong_dau' | 'giu_unicode';
 
@@ -36,6 +40,8 @@ export interface ProjectFile {
    */
   origin?: 'vn' | 'universal';
   githubMeta?: GitHubMeta;
+  /** Đường dẫn tương đối chuẩn hóa trong thư mục cục bộ đang gắn qua File System Access API */
+  localPath?: string;
   updatedAt: number;
 }
 

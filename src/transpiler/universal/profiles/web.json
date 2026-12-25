@@ -56,6 +56,8 @@
     { "orig": "typeof", "vi": "kiểu_của", "group": "Toán tử", "note": "Kiểm tra kiểu runtime" },
     { "orig": "instanceof", "vi": "là_thực_thể", "group": "Toán tử", "note": "Kiểm tra nguyên mẫu" },
     { "orig": "delete", "vi": "xóa_thuộc_tính", "group": "Toán tử", "note": "Xóa khóa object" },
-    { "orig": "void", "vi": "vô_giá_trị", "group": "Giá trị", "note": "Không trả về giá trị" }
+    { "orig": "void", "vi": "vô_giá_trị", "group": "Giá trị", "note": "Không trả về giá trị" },
+    { "orig": "yield", "vi": "sinh_giá_trị", "group": "Cấu trúc", "note": "Sinh phần tử trong hàm generator" },
+    { "orig": "debugger", "vi": "điểm_dừng", "group": "Lỗi", "note": "Tạm dừng tại công cụ gỡ lỗi trình duyệt" }
   ]
 }

@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   Search,
   Smartphone,
+  Trash2,
   X,
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
@@ -22,10 +23,12 @@ export interface ThongTinBoNho {
 
 interface OverflowMenuProps {
   storageInfo: ThongTinBoNho;
+  fileCount: number;
   onExportZip: () => void;
   onOpenQuickOpen: () => void;
   onOpenGlobalSearch: () => void;
   onOpenGitHub: () => void;
+  onRequestClearProject: () => void;
   onOpenShortcuts: () => void;
 }
 
@@ -34,10 +37,12 @@ interface OverflowMenuProps {
  */
 export const OverflowMenu: React.FC<OverflowMenuProps> = ({
   storageInfo,
+  fileCount,
   onExportZip,
   onOpenQuickOpen,
   onOpenGlobalSearch,
   onOpenGitHub,
+  onRequestClearProject,
   onOpenShortcuts,
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -151,6 +156,18 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({
           >
             <GitBranch className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
             <span>Mở GitHub / Mẫu đa ngôn ngữ</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            disabled={fileCount === 0}
+            data-testid="menu-clear-project-btn"
+            onClick={() => runAction(onRequestClearProject)}
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-rose-300 transition-colors hover:bg-rose-950/50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Dọn sạch dự án (Tải mới)</span>
           </button>
 
           {!isInstalled && isInstallable && (

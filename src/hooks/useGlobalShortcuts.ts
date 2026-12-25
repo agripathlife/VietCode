@@ -4,15 +4,17 @@ interface UseGlobalShortcutsOptions {
   onRun: () => void;
   onQuickOpen: () => void;
   onGlobalSearch: () => void;
+  onSave?: () => void;
 }
 
 /**
- * Đăng ký các phím tắt toàn cục: Ctrl+Enter / F5 (Chạy), Ctrl+P (Mở nhanh tệp), Ctrl+Shift+F (Tìm toàn dự án).
+ * Đăng ký các phím tắt toàn cục: Ctrl+Enter / F5 (Chạy), Ctrl+P (Mở nhanh tệp), Ctrl+Shift+F (Tìm toàn dự án), Ctrl+S (Lưu).
  */
 export function useGlobalShortcuts({
   onRun,
   onQuickOpen,
   onGlobalSearch,
+  onSave,
 }: UseGlobalShortcutsOptions): void {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -29,9 +31,12 @@ export function useGlobalShortcuts({
       } else if (mod && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         onGlobalSearch();
+      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 's' && onSave) {
+        e.preventDefault();
+        onSave();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onRun, onQuickOpen, onGlobalSearch]);
+  }, [onRun, onQuickOpen, onGlobalSearch, onSave]);
 }

@@ -48,6 +48,10 @@ export const TuDienPanel: React.FC<TuDienPanelProps> = ({
       candidate === 'rust' ||
       candidate === 'c' ||
       candidate === 'cpp' ||
+      candidate === 'sql' ||
+      candidate === 'go' ||
+      candidate === 'shell' ||
+      candidate === 'kotlin' ||
       candidate === 'python' ||
       candidate === 'html' ||
       candidate === 'css'
@@ -98,7 +102,7 @@ export const TuDienPanel: React.FC<TuDienPanelProps> = ({
         <div
           role="group"
           aria-label="Chọn ngôn ngữ tra từ điển"
-          className="grid grid-cols-5 gap-0.5 rounded-md border border-[#323745] bg-[#14151a] p-0.5"
+          className="grid grid-cols-3 gap-0.5 rounded-md border border-[#323745] bg-[#14151a] p-0.5"
         >
           {DANH_SACH_PROFILE.map((p) => {
             const active = p.id === activeMeta.id;

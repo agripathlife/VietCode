@@ -145,3 +145,86 @@ test('Tệp giao_dien.html.vn khi chọn đích Rust phải đưa cảnh báo tr
   assert.ok(out.warnings.length > 0, 'Phải cảnh báo rõ khi chuyển HTML/CSS sang Rust');
   assert.match(out.warnings[0], /HTML|CSS|DOM/i);
 });
+
+test('Từ điển web_vi.json bản 1.1.0 đạt quy mô Chặng 1, đầy đủ note và round-trip tốt với SVG/CSS hiện đại', () => {
+  assert.ok(WEB_VI_DICT.htmlTags.length >= 80);
+  assert.ok(WEB_VI_DICT.htmlAttrs.length >= 65);
+  assert.ok(WEB_VI_DICT.cssProps.length >= 105);
+  assert.ok(WEB_VI_DICT.cssValues.length >= 75);
+  assert.ok(WEB_VI_DICT.cssPseudos.length >= 20);
+
+  for (const group of [
+    WEB_VI_DICT.htmlTags,
+    WEB_VI_DICT.htmlAttrs,
+    WEB_VI_DICT.cssProps,
+    WEB_VI_DICT.cssValues,
+    WEB_VI_DICT.cssPseudos,
+  ]) {
+    for (const entry of group) {
+      assert.ok(entry.orig.trim().length > 0);
+      assert.ok(entry.vi.trim().length > 0);
+      assert.ok(entry.note.trim().length > 0, `Thiếu ghi chú cho ${entry.orig}`);
+    }
+  }
+
+  const modernHtml = `<!doctype html>
+<html lang="vi">
+<head>
+  <style>
+    :root { background-color: transparent; }
+    .khung {
+      display: inline-flex;
+      place-items: center;
+      flex-wrap: nowrap;
+      justify-content: space-evenly;
+      position: sticky;
+      backdrop-filter: blur(8px);
+      aspect-ratio: 16/9;
+      object-fit: cover;
+      color: currentColor;
+      user-select: none;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    .khung::before { content: ""; }
+    .khung:focus-visible { outline: 2px dotted currentColor; }
+    li:nth-child(2) { text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <details open>
+    <summary>Chi tiết</summary>
+    <figure>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10" />
+      </svg>
+      <figcaption>Biểu tượng SVG</figcaption>
+    </figure>
+    <form method="POST" novalidate onsubmit="return false;">
+      <label for="email">Email</label>
+      <input id="email" type="email" required autofocus placeholder="you@example.com" />
+      <button type="submit" draggable="false">Gửi</button>
+    </form>
+  </details>
+</body>
+</html>`;
+
+  const viRes = chuyenHtmlCss(modernHtml, 'to-vi');
+  assert.ok(viRes.code.includes(':phần_tử_gốc'));
+  assert.ok(viRes.code.includes('hiển_thị: linh_hoạt_nội_dòng;'));
+  assert.ok(viRes.code.includes('căn_hai_trục: giữa;'));
+  assert.ok(viRes.code.includes('vị_trí: bám_dính;'));
+  assert.ok(viRes.code.includes('lọc_nền_sau: blur(8px);'));
+  assert.ok(viRes.code.includes('màu_chữ: theo_màu_chữ;'));
+  assert.ok(viRes.code.includes('.khung::phía_trước'));
+  assert.ok(viRes.code.includes('.khung:khi_chọn_bàn_phím'));
+  assert.ok(viRes.code.includes('mục:con_thứ(2)'));
+  assert.ok(viRes.code.includes('<đồ_họa_vector hộp_tọa_độ="0 0 24 24"'));
+  assert.ok(viRes.code.includes('khi_gửi="return false;"'));
+  assert.ok(viRes.code.includes('gắn_với="email"'));
+  assert.equal(viRes.code.split('\n').length, modernHtml.split('\n').length);
+
+  // Hoàn nguyên tuyệt đối (giữ nguyên cả camelCase viewBox và currentColor!)
+  const backRes = chuyenHtmlCss(viRes.code, 'to-orig');
+  assert.equal(backRes.code, modernHtml);
+});
+

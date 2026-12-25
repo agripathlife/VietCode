@@ -6,6 +6,7 @@ import {
   chuyenVeMaGoc,
   nhanDienNgonNguTuTenFile,
 } from './universalEngine';
+import { taoMauDaNgonNgu } from '../../data/mauDaNgonNgu';
 
 test('Mọi profile ngôn ngữ phổ quát đều đảm bảo ánh xạ song ánh 1-1 (không trùng orig hoặc vi)', () => {
   for (const profile of DANH_SACH_PROFILE) {
@@ -22,6 +23,8 @@ test('Mọi profile ngôn ngữ phổ quát đều đảm bảo ánh xạ song �
         false,
         `Trùng vi "${kw.vi}" trong profile ${profile.id}`
       );
+      assert.ok(kw.group.trim().length > 0, `Thiếu group cho "${kw.orig}" trong ${profile.id}`);
+      assert.ok(kw.note.trim().length > 0, `Thiếu note cho "${kw.orig}" trong ${profile.id}`);
       origSet.add(kw.orig);
       viSet.add(kw.vi);
     }
@@ -167,6 +170,12 @@ test('Round-trip Python và TypeScript/HTML giữ nguyên 100%', () => {
   assert.ok(htmlVi.code.includes('<mã_lệnh>'));
   assert.ok(htmlVi.code.includes('hằng x = 1;'));
   assert.equal(chuyenVeMaGoc(htmlVi.code, 'html').code, html);
+
+  const genJs = 'function* dem() {\n  debugger;\n  yield 1;\n}';
+  const genJsVi = chuyenSangTiengViet(genJs, 'javascript');
+  assert.ok(genJsVi.code.includes('điểm_dừng;'));
+  assert.ok(genJsVi.code.includes('sinh_giá_trị 1;'));
+  assert.equal(chuyenVeMaGoc(genJsVi.code, 'javascript').code, genJs);
 });
 
 test('nhanDienNgonNguTuTenFile nhận diện đúng các ngôn ngữ phổ biến', () => {
@@ -178,3 +187,123 @@ test('nhanDienNgonNguTuTenFile nhận diện đúng các ngôn ngữ phổ biế
   assert.equal(nhanDienNgonNguTuTenFile('index.html'), 'html');
   assert.equal(nhanDienNgonNguTuTenFile('server.mjs'), 'javascript');
 });
+
+test('Từ điển Chặng 3 (Rust/C/C++) đạt quy mô mở rộng và round-trip chuẩn với từ khóa mới', () => {
+  const byId = new Map(DANH_SACH_PROFILE.map((p) => [p.id, p]));
+  assert.ok((byId.get('rust')?.keywords.length ?? 0) >= 65);
+  assert.ok((byId.get('c')?.keywords.length ?? 0) >= 60);
+  assert.ok((byId.get('cpp')?.keywords.length ?? 0) >= 75);
+
+  const rustMore = 'let m: HashMap<String, i32> = HashMap::new();\nassert_eq!(vec![1, 2].len(), 2 as usize);';
+  const rustVi = chuyenSangTiengViet(rustMore, 'rust');
+  assert.ok(rustVi.code.includes('Bảng_Băm<Chuỗi, nguyên_32>'));
+  assert.ok(rustVi.code.includes('khẳng_định_bằng!(tạo_mảng![1, 2].len(), 2 như cỡ_máy);'));
+  assert.equal(chuyenVeMaGoc(rustVi.code, 'rust').code, rustMore);
+
+  const cMore = 'bool ok = true;\nsize_t n = strlen("abc");\nint *p = calloc(n, sizeof(int));';
+  const cVi = chuyenSangTiengViet(cMore, 'c');
+  assert.ok(cVi.code.includes('logic ok = đúng;'));
+  assert.ok(cVi.code.includes('cỡ_bộ_nhớ n = độ_dài_chuỗi("abc");'));
+  assert.ok(cVi.code.includes('cấp_phát_sạch(n, kích_thước(số_nguyên))'));
+  assert.equal(chuyenVeMaGoc(cVi.code, 'c').code, cMore);
+
+  const cppMore = 'unique_ptr<int> p = make_unique<int>(static_cast<int>(3.5));\ncerr << "ok" << endl;';
+  const cppVi = chuyenSangTiengViet(cppMore, 'cpp');
+  assert.ok(cppVi.code.includes('con_trỏ_độc_nhất<số_nguyên> p = tạo_con_trỏ_độc_nhất<số_nguyên>(ép_kiểu_tĩnh<số_nguyên>(3.5));'));
+  assert.ok(cppVi.code.includes('in_lỗi_luồng << "ok" << xuống_dòng;'));
+  assert.equal(chuyenVeMaGoc(cppVi.code, 'cpp').code, cppMore);
+});
+
+test('Chặng 4: SQL, Go và Shell/Bash nhận diện đúng, giữ nguyên comment/$VAR và round-trip chuẩn', () => {
+  assert.equal(nhanDienNgonNguTuTenFile('schema.sql'), 'sql');
+  assert.equal(nhanDienNgonNguTuTenFile('server.go'), 'go');
+  assert.equal(nhanDienNgonNguTuTenFile('deploy.sh'), 'shell');
+  assert.equal(nhanDienNgonNguTuTenFile('env.bash'), 'shell');
+  assert.equal(nhanDienNgonNguTuTenFile('aliases.zsh'), 'shell');
+
+  // SQL: hỗ trợ comment -- và /* */, giữ nguyên chuỗi nháy đơn, round-trip chuẩn với chữ HOA
+  const sqlCode = [
+    '-- SELECT FROM WHERE trong comment không bị dịch',
+    '/* Bảng người dùng */',
+    "SELECT id, name FROM users WHERE role = 'SELECT' AND active IS NOT NULL ORDER BY id DESC LIMIT 10;",
+  ].join('\n');
+  const sqlVi = chuyenSangTiengViet(sqlCode, 'sql');
+  assert.ok(sqlVi.code.includes('-- SELECT FROM WHERE trong comment không bị dịch'));
+  assert.ok(sqlVi.code.includes("chọn id, name từ users nơi role = 'SELECT' và active là không trống sắp_xếp theo id giảm_dần giới_hạn 10;"));
+  assert.equal(chuyenVeMaGoc(sqlVi.code, 'sql').code, sqlCode);
+
+  // SQL viết thường vẫn đọc mượt sang tiếng Việt
+  const lowerSqlVi = chuyenSangTiengViet('select id from users where id = 1;', 'sql');
+  assert.equal(lowerSqlVi.code, 'chọn id từ users nơi id = 1;');
+
+  // Go: giữ nguyên raw string backtick, goroutine, channel, defer
+  const goCode = [
+    'package main',
+    'import "fmt"',
+    'func main() {',
+    '    ch := make(chan string)',
+    '    defer close(ch)',
+    '    raw := `func var return`',
+    '    go func() { ch <- raw }()',
+    '    fmt.Println(<-ch)',
+    '}',
+  ].join('\n');
+  const goVi = chuyenSangTiengViet(goCode, 'go');
+  assert.ok(goVi.code.includes('gói main'));
+  assert.ok(goVi.code.includes('trì_hoãn đóng_kênh(ch)'));
+  assert.ok(goVi.code.includes('raw := `func var return`'));
+  assert.ok(goVi.code.includes('chạy_song_song hàm()'));
+  assert.ok(goVi.code.includes('fmt.Println(<-ch)')); // sau dấu chấm giữ nguyên tên hàm gốc!
+  assert.equal(chuyenVeMaGoc(goVi.code, 'go').code, goCode);
+
+  // Shell/Bash: giữ nguyên shebang (#!), comment (#) và biến $echo/$PATH
+  const shCode = [
+    '#!/usr/bin/env bash',
+    '# echo if fi trong comment không bị dịch',
+    'if [ -n "$echo" ]; then',
+    '  echo "Xin chào $USER"',
+    'fi',
+  ].join('\n');
+  const shVi = chuyenSangTiengViet(shCode, 'shell');
+  assert.ok(shVi.code.includes('#!/usr/bin/env bash'));
+  assert.ok(shVi.code.includes('# echo if fi trong comment không bị dịch'));
+  assert.ok(shVi.code.includes('nếu [ -n "$echo" ]; thì'));
+  assert.ok(shVi.code.includes('in_dòng "Xin chào $USER"'));
+  assert.ok(shVi.code.includes('kết_thúc_nếu'));
+  assert.equal(chuyenVeMaGoc(shVi.code, 'shell').code, shCode);
+});
+
+test('Kotlin / KMP nhận diện đúng .kt/.kts, giữ nguyên chuỗi raw """...""" và round-trip 100%', () => {
+  assert.equal(nhanDienNgonNguTuTenFile('Platform.kt'), 'kotlin');
+  assert.equal(nhanDienNgonNguTuTenFile('build.gradle.kts'), 'kotlin');
+
+  const ktCode = [
+    '// expect actual fun trong comment giữ nguyên',
+    'expect fun tenMay(): String',
+    'suspend fun layDuLieu(): Unit {',
+    '    val raw = """fun val var expect actual"""',
+    '    println(raw)',
+    '}',
+  ].join('\n');
+  const ktVi = chuyenSangTiengViet(ktCode, 'kotlin');
+  assert.ok(ktVi.code.includes('kỳ_vọng hàm tenMay(): Chuỗi'));
+  assert.ok(ktVi.code.includes('tạm_dừng hàm layDuLieu(): Vô_Giá_Trị'));
+  assert.ok(ktVi.code.includes('hằng_tham_chiếu raw = """fun val var expect actual"""'));
+  assert.ok(ktVi.code.includes('in_dòng(raw)'));
+  assert.equal(chuyenVeMaGoc(ktVi.code, 'kotlin').code, ktCode);
+});
+
+test('Toàn bộ 8 tệp mẫu ngoại tuyến (Rust/C/C++/TS/SQL/Go/Shell/Kotlin) đều round-trip 100% chính xác', () => {
+  const samples = taoMauDaNgonNgu();
+  assert.equal(samples.length, 8);
+  for (const sample of samples) {
+    assert.ok(sample.universalLang, `Thiếu universalLang cho ${sample.name}`);
+    const vi = chuyenSangTiengViet(sample.content, sample.universalLang);
+    assert.ok(vi.replacedCount > 0, `Không có từ khóa nào được dịch ở ${sample.name}`);
+    const back = chuyenVeMaGoc(vi.code, sample.universalLang);
+    assert.equal(back.code, sample.content, `Lệch round-trip ở tệp mẫu ${sample.name}`);
+  }
+});
+
+
+

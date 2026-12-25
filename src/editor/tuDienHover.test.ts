@@ -53,4 +53,44 @@ test('traCuuTooltipTuDien tự lấy đúng nghĩa, từ khóa gốc và ví d�
   assert.ok(md.includes('`<khối>`'));
   assert.ok(md.includes('`<div>`'));
   assert.ok(md.includes('Ví dụ:'));
+
+  const yieldInfo = traCuuTooltipTuDien({ word: 'sinh_giá_trị', isInsideTag: false, isAfterColon: false });
+  assert.ok(yieldInfo);
+  assert.equal(yieldInfo.orig, 'yield');
+
+  const matchInfo = traCuuTooltipTuDien({ word: 'khớp', isInsideTag: false, isAfterColon: false }, true);
+  assert.ok(matchInfo);
+  assert.equal(matchInfo.orig, 'match');
+
+  const cppPtrInfo = traCuuTooltipTuDien({ word: 'con_trỏ_độc_nhất', isInsideTag: false, isAfterColon: false });
+  assert.ok(cppPtrInfo);
+  assert.equal(cppPtrInfo.orig, 'unique_ptr');
+  assert.ok(cppPtrInfo.note.includes('std::unique_ptr'));
+  assert.ok(!cppPtrInfo.note.startsWith('Từ khóa tương ứng với'));
+
+  const rustMapInfo = traCuuTooltipTuDien({ word: 'Bảng_Băm', isInsideTag: false, isAfterColon: false });
+  assert.ok(rustMapInfo);
+  assert.equal(rustMapInfo.orig, 'HashMap');
+  assert.ok(rustMapInfo.category.includes('Kiểu dữ liệu'));
+
+  const goInfo = traCuuTooltipTuDien({ word: 'trì_hoãn', isInsideTag: false, isAfterColon: false });
+  assert.ok(goInfo);
+  assert.equal(goInfo.orig, 'defer');
+
+  const sqlInfo = traCuuTooltipTuDien({ word: 'sắp_xếp', isInsideTag: false, isAfterColon: false });
+  assert.ok(sqlInfo);
+  assert.equal(sqlInfo.orig, 'ORDER');
+
+  const shInfo = traCuuTooltipTuDien({ word: 'lọc_mẫu', isInsideTag: false, isAfterColon: false });
+  assert.ok(shInfo);
+  assert.equal(shInfo.orig, 'grep');
+
+  const kmpInfo = traCuuTooltipTuDien({ word: 'kỳ_vọng', isInsideTag: false, isAfterColon: false });
+  assert.ok(kmpInfo);
+  assert.equal(kmpInfo.orig, 'expect');
+  assert.ok(kmpInfo.note.includes('commonMain'));
+
+  const suspendInfo = traCuuTooltipTuDien({ word: 'tạm_dừng', isInsideTag: false, isAfterColon: false });
+  assert.ok(suspendInfo);
+  assert.equal(suspendInfo.orig, 'suspend');
 });

@@ -65,6 +65,13 @@ const SUPPORTED_EXTS = [
   '.cc',
   '.cxx',
   '.hpp',
+  '.sql',
+  '.go',
+  '.sh',
+  '.bash',
+  '.zsh',
+  '.kt',
+  '.kts',
 ];
 
 // Chỉ bỏ qua đúng thư mục phụ thuộc/build theo ranh giới '/', tránh loại nhầm "src/rebuild/..."

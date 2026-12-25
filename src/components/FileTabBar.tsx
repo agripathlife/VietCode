@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { FileCode2, FileText, Languages, RotateCcw, X } from 'lucide-react';
+import { Check, FileCode2, FileText, Languages, RotateCcw, Save, X } from 'lucide-react';
 import { coTheChuyenHtmlCss } from '../transpiler/htmlCssTranspiler';
 import type { CodeViewMode, IdentifierMode, ProjectFile, TargetLang, UniversalLang } from '../types';
 
@@ -10,6 +10,10 @@ interface FileTabBarProps {
   isUniversalFile: boolean;
   codeViewMode: CodeViewMode;
   identifierMode: IdentifierMode;
+  isLocalLinked?: boolean;
+  dirtyFileIds?: ReadonlySet<string>;
+  isSavingLocal?: boolean;
+  onSaveActiveToDisk?: () => void;
   onSelectFile: (id: string) => void;
   onCloseTab: (id: string) => void;
   onIdentifierModeChange: (mode: IdentifierMode) => void;
@@ -50,6 +54,10 @@ export const FileTabBar: React.FC<FileTabBarProps> = ({
   isUniversalFile,
   codeViewMode,
   identifierMode,
+  isLocalLinked = false,
+  dirtyFileIds,
+  isSavingLocal = false,
+  onSaveActiveToDisk,
   onSelectFile,
   onCloseTab,
   onIdentifierModeChange,
@@ -112,6 +120,13 @@ export const FileTabBar: React.FC<FileTabBarProps> = ({
                 >
                   {bieuTuongTab(file.targetLang, file.universalLang)}
                   <span>{file.name}</span>
+                  {dirtyFileIds?.has(file.id) && (
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full bg-amber-400"
+                      title="Chưa lưu ra thư mục cục bộ"
+                      aria-label="Chưa lưu"
+                    />
+                  )}
                 </button>
                 <button
                   type="button"
@@ -226,6 +241,33 @@ export const FileTabBar: React.FC<FileTabBarProps> = ({
               )}
             </div>
           )}
+
+          {isLocalLinked && onSaveActiveToDisk && (() => {
+            const isActiveDirty = Boolean(activeFile && dirtyFileIds?.has(activeFile.id));
+            return (
+              <button
+                type="button"
+                data-testid="save-local-file-btn"
+                disabled={isSavingLocal}
+                onClick={onSaveActiveToDisk}
+                title="Ghi trực tiếp tệp đang mở về thư mục cục bộ (Ctrl+S)"
+                className={`inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+                  isActiveDirty
+                    ? 'border-amber-500/50 bg-amber-600/25 text-amber-200 hover:bg-amber-600/35'
+                    : 'border-emerald-500/30 bg-emerald-950/30 text-emerald-300 hover:bg-emerald-900/40'
+                }`}
+              >
+                {isActiveDirty ? (
+                  <Save className="h-3 w-3 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">
+                  {isSavingLocal ? 'Đang lưu...' : isActiveDirty ? 'Lưu ra thư mục' : 'Đã lưu'}
+                </span>
+              </button>
+            );
+          })()}
         </div>
       )}
     </div>

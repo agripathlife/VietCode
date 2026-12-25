@@ -196,15 +196,15 @@ function xayDungChiMuc(isPython: boolean): {
     }
   }
 
-  // 4) Bổ sung từ khóa đa ngôn ngữ (Rust / C / C++ / TS) chưa có trong map
+  // 4) Bổ sung từ khóa đa ngôn ngữ (Rust / C / C++ / TS) chưa có trong map, dùng đúng note gốc
   for (const profile of DANH_SACH_PROFILE) {
     for (const kw of profile.keywords) {
       if (!wordMap.has(kw.vi)) {
         wordMap.set(kw.vi, {
           vi: kw.vi,
           orig: kw.orig,
-          category: `${profile.shortLabel} · Từ khóa`,
-          note: `Từ khóa tương ứng với \`${kw.orig}\` trong ${profile.label}`,
+          category: `${profile.shortLabel} · ${kw.group}`,
+          note: kw.note || `Từ khóa tương ứng với \`${kw.orig}\` trong ${profile.label}`,
           example: `${kw.vi}  /* → ${kw.orig} */`,
         });
       }

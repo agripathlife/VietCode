@@ -550,6 +550,7 @@ class Parser {
     if (
       this.isIdent('biến') ||
       this.isIdent('khai_báo') ||
+      this.isIdent('biến_cũ') ||
       this.isIdent('hằng') ||
       this.isIdent('let') ||
       this.isIdent('var') ||
@@ -560,8 +561,14 @@ class Parser {
 
     const itemName = this.advance().value || 'x';
 
-    // Dạng for-of / for-in: cho (biến diem trong mang_diem) hoặc cho x trong khoảng(a, b):
-    if (this.isIdent('trong') || this.isIdent('of') || this.isIdent('in')) {
+    // Dạng for-of / for-in: cho (biến diem trong/thuộc_giá_trị mang_diem) hoặc cho x trong khoảng(a, b):
+    if (
+      this.isIdent('trong') ||
+      this.isIdent('thuộc_giá_trị') ||
+      this.isIdent('trong_khóa') ||
+      this.isIdent('of') ||
+      this.isIdent('in')
+    ) {
       this.advance();
       const iterable = this.parseExpr();
       if (hasParen) this.match('punct', ')');

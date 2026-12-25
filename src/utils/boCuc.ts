@@ -42,7 +42,11 @@ export function xacDinhNhomBoCuc(
     universalLang === 'typescript' ||
     universalLang === 'rust' ||
     universalLang === 'c' ||
-    universalLang === 'cpp'
+    universalLang === 'cpp' ||
+    universalLang === 'sql' ||
+    universalLang === 'go' ||
+    universalLang === 'shell' ||
+    universalLang === 'kotlin'
   ) {
     return 'cli';
   }

@@ -171,3 +171,15 @@ test('timTepTrungDuongDan và gopTepChongTrung xử lý đúng cả 3 chiến l�
   assert.equal(copied.addedCount, 1);
 });
 
+test('taoBangDongBoDuAn với danh sách rỗng sẽ xóa toàn bộ tệp cũ để tải dự án mới', () => {
+  const f1 = { id: 'a1', name: 'index.html', folder: 'web', content: '<p>1</p>', targetLang: 'html' as const, updatedAt: 100 };
+  const f2 = { id: 'a2', name: 'style.css', folder: 'web', content: 'body{}', targetLang: 'html' as const, updatedAt: 100 };
+  const prev = taoBanDoChuKyTep([f1, f2]);
+
+  const diff = taoBangDongBoDuAn(prev, []);
+  assert.deepEqual(diff.toPut, []);
+  assert.deepEqual(diff.toDelete.sort(), ['a1', 'a2']);
+  assert.deepEqual(diff.nextIds, []);
+});
+
+

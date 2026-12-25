@@ -1,15 +1,21 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileCode2,
   FilePlus2,
   FileText,
   Folder,
+  FolderInput,
   FolderOpen,
   FolderPlus,
   GitBranch,
   Globe,
+  HardDrive,
   Pencil,
+  RefreshCw,
+  RotateCcw,
+  Save,
   Trash2,
+  Unplug,
   Upload,
 } from 'lucide-react';
 import type { IdentifierMode, ProjectFile, TargetLang, UniversalLang } from '../types';
@@ -18,6 +24,14 @@ interface ExplorerPanelProps {
   files: ProjectFile[];
   activeFileId: string;
   identifierMode: IdentifierMode;
+  localFolderName?: string | null;
+  dirtyFileIds?: ReadonlySet<string>;
+  isSyncingLocal?: boolean;
+  isSavingLocal?: boolean;
+  onOpenLocalFolder: () => void;
+  onSaveAllLocal?: () => void;
+  onSyncLocalFolder?: () => void;
+  onDisconnectLocalFolder?: () => void;
   onSelectFile: (id: string) => void;
   onCreateFile: (name: string, folder: string) => void;
   onRenameFile: (id: string, newName: string) => void;
@@ -25,6 +39,8 @@ interface ExplorerPanelProps {
   onImportFiles: (files: File[]) => void;
   onOpenGitHub: () => void;
   onOpenUrlImport: () => void;
+  onRequestClearProject: () => void;
+  onRestoreSamples: () => void;
   onIdentifierModeChange: (mode: IdentifierMode) => void;
 }
 
@@ -57,6 +73,14 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
   files,
   activeFileId,
   identifierMode,
+  localFolderName = null,
+  dirtyFileIds,
+  isSyncingLocal = false,
+  isSavingLocal = false,
+  onOpenLocalFolder,
+  onSaveAllLocal,
+  onSyncLocalFolder,
+  onDisconnectLocalFolder,
   onSelectFile,
   onCreateFile,
   onRenameFile,
@@ -64,6 +88,8 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
   onImportFiles,
   onOpenGitHub,
   onOpenUrlImport,
+  onRequestClearProject,
+  onRestoreSamples,
   onIdentifierModeChange,
 }) => {
   const [creatingMode, setCreatingMode] = useState<'file' | 'folder' | null>(null);
@@ -73,6 +99,15 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
   const [editingName, setEditingName] = useState('');
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (files.length === 0) {
+      setActiveFolder('');
+      setCollapsedFolders({});
+      setEditingId(null);
+      setEditingName('');
+    }
+  }, [files.length]);
 
   const grouped = useMemo(() => {
     const folders = new Map<string, ProjectFile[]>();
@@ -161,6 +196,13 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
           >
             {layBieuTuongFile(file.targetLang, file.universalLang)}
             <span className="truncate">{file.name}</span>
+            {dirtyFileIds?.has(file.id) && (
+              <span
+                className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
+                title="Chưa lưu ra thư mục cục bộ"
+                aria-label="Chưa lưu"
+              />
+            )}
           </button>
         )}
 
@@ -228,6 +270,16 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
           </button>
           <button
             type="button"
+            onClick={onOpenLocalFolder}
+            aria-label="Mở thư mục cục bộ trên máy tính"
+            data-testid="open-local-folder-btn"
+            title="Mở thư mục cục bộ (đọc/ghi trực tiếp bằng File System Access API)"
+            className="rounded p-1 text-emerald-400 transition-colors hover:bg-[#262a35] hover:text-emerald-300"
+          >
+            <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             onClick={onOpenUrlImport}
             aria-label="Nhập trực tiếp từ URL website"
             data-testid="open-url-import-btn"
@@ -239,7 +291,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
           <button
             type="button"
             onClick={onOpenGitHub}
-            aria-label="Mở dự án GitHub hoặc nạp mẫu Rust, C, C++"
+            aria-label="Mở dự án GitHub hoặc nạp mẫu đa ngôn ngữ (Rust, C, C++, TS, SQL, Go, Shell, Kotlin)"
             title="Mở repo GitHub / Mẫu đa ngôn ngữ"
             className="rounded p-1 text-blue-400 transition-colors hover:bg-[#262a35] hover:text-blue-300"
           >
@@ -253,6 +305,21 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
             className="rounded p-1 text-gray-400 transition-colors hover:bg-[#262a35] hover:text-gray-100"
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            disabled={files.length === 0}
+            onClick={onRequestClearProject}
+            aria-label="Dọn sạch toàn bộ tệp để tải dự án mới"
+            data-testid="clear-project-btn"
+            title={
+              files.length === 0
+                ? 'Dự án đang trống'
+                : 'Dọn sạch toàn bộ tệp để tải dự án mới'
+            }
+            className="rounded p-1 text-gray-400 transition-colors hover:bg-rose-950/60 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-gray-400"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <input
             ref={fileInputRef}
@@ -268,6 +335,74 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
           />
         </div>
       </div>
+
+      {/* Thanh trạng thái khi đang kết nối Thư mục cục bộ */}
+      {localFolderName && (
+        <div
+          data-testid="local-folder-banner"
+          className="border-b border-emerald-500/25 bg-emerald-950/25 px-2.5 py-2 text-[11px]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 text-emerald-200">
+              <HardDrive className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+              <span className="truncate font-medium" title={`Thư mục cục bộ: ${localFolderName}`}>
+                {localFolderName}
+              </span>
+            </div>
+            <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+              Thư mục cục bộ
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-1">
+            <span className="text-[10px] tabular-nums text-gray-400">
+              {(dirtyFileIds?.size ?? 0) > 0
+                ? `${dirtyFileIds?.size} tệp chưa lưu`
+                : 'Đã khớp ổ đĩa'}
+            </span>
+            <div className="flex items-center gap-1">
+              {(dirtyFileIds?.size ?? 0) > 0 && onSaveAllLocal && (
+                <button
+                  type="button"
+                  data-testid="save-all-local-btn"
+                  disabled={isSavingLocal}
+                  onClick={onSaveAllLocal}
+                  title="Lưu toàn bộ tệp chưa lưu ra ổ đĩa"
+                  className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-600/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-200 hover:bg-amber-600/35 disabled:opacity-50"
+                >
+                  <Save className="h-2.5 w-2.5" aria-hidden="true" />
+                  <span>{isSavingLocal ? 'Đang lưu' : 'Lưu hết'}</span>
+                </button>
+              )}
+              {onSyncLocalFolder && (
+                <button
+                  type="button"
+                  data-testid="sync-local-folder-btn"
+                  disabled={isSyncingLocal}
+                  onClick={onSyncLocalFolder}
+                  aria-label="Đồng bộ lại thư mục từ ổ đĩa"
+                  title="Đồng bộ lại thư mục"
+                  className="inline-flex items-center gap-1 rounded border border-[#323745] bg-[#1b1f29] px-1.5 py-0.5 text-[10px] text-gray-300 hover:bg-[#262c3a] hover:text-white disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-2.5 w-2.5 ${isSyncingLocal ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  <span>Đồng bộ</span>
+                </button>
+              )}
+              {onDisconnectLocalFolder && (
+                <button
+                  type="button"
+                  data-testid="disconnect-local-folder-btn"
+                  onClick={onDisconnectLocalFolder}
+                  aria-label="Ngắt kết nối thư mục cục bộ"
+                  title="Ngắt kết nối thư mục (quay về IndexedDB)"
+                  className="rounded border border-[#323745] bg-[#1b1f29] p-1 text-gray-400 hover:border-rose-500/40 hover:bg-rose-950/50 hover:text-rose-300"
+                >
+                  <Unplug className="h-2.5 w-2.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Form tạo nhanh tệp / thư mục */}
       {creatingMode && (
@@ -357,26 +492,53 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
         )}
 
         {files.length === 0 && (
-          <div className="space-y-2.5 p-4 text-center text-xs text-gray-400">
-            <p>Chưa có tệp nào. Tạo tệp mới, nhập từ URL hoặc tải tệp lẻ / file ZIP.</p>
+          <div className="space-y-3 p-4 text-center text-xs text-gray-400" data-testid="explorer-empty-state">
+            <p className="leading-relaxed">
+              Dự án đang trống — sẵn sàng nạp dự án mới từ URL, GitHub hoặc thiết bị.
+            </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
+                onClick={onOpenLocalFolder}
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-900/40"
+              >
+                <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Mở thư mục</span>
+              </button>
+              <button
+                type="button"
                 onClick={onOpenUrlImport}
-                className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-950/30 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
+                className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-950/30 px-2.5 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
               >
                 <Globe className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Nhập URL</span>
               </button>
               <button
                 type="button"
+                onClick={onOpenGitHub}
+                className="inline-flex items-center gap-1.5 rounded-md border border-blue-500/40 bg-blue-950/30 px-2.5 py-1.5 text-xs font-medium text-blue-200 hover:bg-blue-900/40"
+              >
+                <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>GitHub</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-100 hover:bg-[#2e3240]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#323745] bg-[#242731] px-2.5 py-1.5 text-xs font-medium text-gray-100 hover:bg-[#2e3240]"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Tải tệp / ZIP</span>
               </button>
             </div>
+            <button
+              type="button"
+              data-testid="restore-samples-btn"
+              onClick={onRestoreSamples}
+              className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-gray-400 transition-colors hover:bg-[#20232d] hover:text-gray-200"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <span>Nạp lại dự án mẫu</span>
+            </button>
           </div>
         )}
       </nav>
@@ -410,7 +572,9 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
 
       {/* Ghi chú lưu trữ cục bộ */}
       <div className="border-t border-[#262a35] px-3 py-2 text-[11px] text-gray-500">
-        Tự lưu cục bộ trên trình duyệt (IndexedDB)
+        {localFolderName
+          ? 'Đang gắn thư mục cục bộ · Ctrl+S lưu ra đĩa'
+          : 'Tự lưu cục bộ trên trình duyệt (IndexedDB)'}
       </div>
     </div>
   );

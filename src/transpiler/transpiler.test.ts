@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chuanHoaTenTiengViet, coDauTiengViet } from './chuanHoaTen';
 import { tokenize } from './lexer';
-import { transpileVietnamese, suyLuanNgonNguTuTenFile } from './transpiler';
+import { transpileVietnamese, suyLuanNgonNguTuTenFile, layDanhSachTuDien, layThongTinTuDien } from './transpiler';
+import { DANH_SACH_PROFILE } from './universal/universalEngine';
 
 test('chuanHoaTenTiengViet xử lý đúng cả dấu tổ hợp và chữ đ/Đ', () => {
   assert.equal(chuanHoaTenTiengViet('tổng_tiền'), 'tong_tien');
@@ -107,3 +108,104 @@ test('suyLuanNgonNguTuTenFile nhận diện đúng đuôi file', () => {
   assert.equal(suyLuanNgonNguTuTenFile('tinh_toan.py.vn'), 'python');
   assert.equal(suyLuanNgonNguTuTenFile('giao_dien.html.vn'), 'html');
 });
+
+test('Từ điển vi.json bản 1.1.0 đồng bộ 100% với web.json và python.json, đầy đủ note và kiểm soát song ánh', () => {
+  assert.equal(layThongTinTuDien().version, '1.1.0');
+
+  const jsList = layDanhSachTuDien('javascript');
+  const pyList = layDanhSachTuDien('python');
+  const webProfile = DANH_SACH_PROFILE.find((p) => p.id === 'javascript');
+  const pyProfile = DANH_SACH_PROFILE.find((p) => p.id === 'python');
+  assert.ok(webProfile && pyProfile);
+
+  // Mọi mục đều có đầy đủ target, group, note không rỗng
+  for (const item of [...jsList, ...pyList]) {
+    assert.ok(item.vi.trim().length > 0, `Thiếu khóa vi`);
+    assert.ok(item.target.trim().length > 0, `Thiếu target cho ${item.vi}`);
+    assert.ok(item.group.trim().length > 0, `Thiếu group cho ${item.vi}`);
+    assert.ok(item.note.trim().length > 0, `Thiếu note cho ${item.vi}`);
+  }
+
+  // Python: song ánh 1-1 tuyệt đối và khớp 100% với python.json
+  const pyTargetSet = new Set<string>();
+  const pyMap = new Map<string, string>();
+  for (const item of pyList) {
+    assert.equal(pyTargetSet.has(item.target), false, `Trùng target Python "${item.target}" trong vi.json`);
+    pyTargetSet.add(item.target);
+    pyMap.set(item.vi, item.target);
+  }
+  assert.equal(pyList.length, pyProfile.keywords.length);
+  for (const kw of pyProfile.keywords) {
+    assert.equal(pyMap.get(kw.vi), kw.orig, `Lệch ánh xạ Python: ${kw.vi} -> ${kw.orig}`);
+  }
+
+  // JavaScript: phủ 100% web.json, chỉ cho phép đúng 2 bí danh tương thích ngược đã ghi nhận
+  const allowedJsAliases = new Map<string, string>([
+    ['khai_báo', 'let'],
+    ['trong', 'of'],
+  ]);
+  const jsTargets = new Map<string, string[]>();
+  const jsMap = new Map<string, string>();
+  for (const item of jsList) {
+    const bucket = jsTargets.get(item.target) ?? [];
+    bucket.push(item.vi);
+    jsTargets.set(item.target, bucket);
+    jsMap.set(item.vi, item.target);
+  }
+  for (const [target, keys] of jsTargets.entries()) {
+    if (keys.length > 1) {
+      const nonAlias = keys.filter((k) => allowedJsAliases.get(k) !== target);
+      assert.equal(nonAlias.length, 1, `Trùng target JS chưa khai báo bí danh: ${target} <- ${keys.join(', ')}`);
+    }
+  }
+  for (const kw of webProfile.keywords) {
+    if (kw.orig === 'in') {
+      // JS giữ `trong` cho for...of tương thích ngược, còn `in` dùng `trong_khóa`
+      assert.equal(jsMap.get('trong_khóa'), 'in');
+      continue;
+    }
+    assert.equal(jsMap.get(kw.vi), kw.orig, `Thiếu hoặc lệch ánh xạ JS từ web.json: ${kw.vi} -> ${kw.orig}`);
+  }
+
+  // Chuyển mã JS mới và đảm bảo for...of cũ không bị hồi quy
+  const jsSrc = [
+    'xuất hàm* đếm_số(ds) {',
+    '  cho (biến x thuộc_giá_trị ds) { sinh_giá_trị x; }',
+    '  cho (biến y trong ds) { điểm_dừng; }',
+    '  nếu ("a" trong_khóa ds) { trả_về vô_giá_trị 0; }',
+    '  chọn_nhánh (1) { trường_hợp 1: dừng; mặc_định: xóa_thuộc_tính ds.a; }',
+    '}',
+  ].join('\n');
+  const jsOut = transpileVietnamese(jsSrc, 'javascript', 'khong_dau').code;
+  assert.ok(jsOut.includes('export function* dem_so(ds)'));
+  assert.ok(jsOut.includes('for (let x of ds) { yield x; }'));
+  assert.ok(jsOut.includes('for (let y of ds) { debugger; }'));
+  assert.ok(jsOut.includes('if ("a" in ds) { return void 0; }'));
+  assert.ok(jsOut.includes('switch (1) { case 1: break; default: delete ds.a; }'));
+
+  // Chuyển mã Python 3 mới (match/case, yield, lambda, with, assert, async/await, self, is, del)
+  const pySrc = [
+    'bất_đồng_bộ hàm xử_lý(chính_nó, dữ_liệu):',
+    '    khẳng_định dữ_liệu không là trống',
+    '    với open("a.txt") như f:',
+    '        khớp dữ_liệu:',
+    '            trường_hợp 1:',
+    '                chờ f.read()',
+    '    toàn_cục g',
+    '    ngoài_hàm n',
+    '    xóa_bỏ g',
+    '    trả_về hàm_ẩn x: x + 1',
+  ].join('\n');
+  const pyOut = transpileVietnamese(pySrc, 'python', 'khong_dau').code;
+  assert.ok(pyOut.includes('async def xu_ly(self, du_lieu):'));
+  assert.ok(pyOut.includes('assert du_lieu not is None'));
+  assert.ok(pyOut.includes('with open("a.txt") as f:'));
+  assert.ok(pyOut.includes('match du_lieu:'));
+  assert.ok(pyOut.includes('case 1:'));
+  assert.ok(pyOut.includes('await f.read()'));
+  assert.ok(pyOut.includes('global g'));
+  assert.ok(pyOut.includes('nonlocal n'));
+  assert.ok(pyOut.includes('del g'));
+  assert.ok(pyOut.includes('return lambda x: x + 1'));
+});
+

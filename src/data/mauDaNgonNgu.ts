@@ -1,7 +1,7 @@
 import type { ProjectFile } from '../types';
 
 /**
- * Bộ tệp mẫu đa ngôn ngữ (Rust, C, C++, TypeScript) để trải nghiệm ngay
+ * Bộ tệp mẫu đa ngôn ngữ (Rust, C, C++, TypeScript, SQL, Go, Shell, Kotlin) để trải nghiệm ngay
  * lớp ngôn ngữ tiếng Việt phổ quát 2 chiều ngay cả khi ngoại tuyến.
  */
 export function taoMauDaNgonNgu(): ProjectFile[] {
@@ -171,6 +171,169 @@ export const danhSach: NguoiDung[] = [
   { id: 1, ten: "An", type: "hoc_vien" },
   { id: 2, ten: "Bình", type: "quan_tri" },
 ];
+`,
+    },
+    {
+      id: `uni-sql-${now}`,
+      name: 'truy_van_hoc_vien.sql',
+      folder: 'da_ngon_ngu',
+      targetLang: 'javascript',
+      universalLang: 'sql',
+      origin: 'universal',
+      updatedAt: now - 400,
+      content: `-- Ví dụ SQL — bật công tắc "Tiếng Việt" / "Mã gốc" để soi 2 chiều!
+/* Tạo bảng học viên và thống kê điểm trung bình theo lớp */
+CREATE TABLE hoc_vien (
+    id INT PRIMARY KEY,
+    ten VARCHAR(100) UNIQUE,
+    lop VARCHAR(20) DEFAULT '12A1',
+    diem DECIMAL(4, 2)
+);
+
+INSERT INTO hoc_vien (id, ten, lop, diem)
+VALUES
+    (1, 'Minh', '12A1', 9.2),
+    (2, 'Lan', '12A1', 8.5),
+    (3, 'Huy', '12A2', 7.8);
+
+SELECT
+    lop,
+    COUNT(id) AS so_luong,
+    AVG(diem) AS diem_tb
+FROM hoc_vien
+WHERE diem IS NOT NULL AND diem >= 7.0
+GROUP BY lop
+ORDER BY diem_tb DESC
+LIMIT 5;
+`,
+    },
+    {
+      id: `uni-go-${now}`,
+      name: 'song_song.go',
+      folder: 'da_ngon_ngu',
+      targetLang: 'javascript',
+      universalLang: 'go',
+      origin: 'universal',
+      updatedAt: now - 500,
+      content: `// Ví dụ Go — thử rê chuột vào từ khóa để xem chú thích tiếng Việt!
+package main
+
+import "fmt"
+
+type ThongDiep struct {
+    NguoiGui string
+    NoiDung  string
+}
+
+func guiTin(kenh chan ThongDiep, ds []string) {
+    defer close(kenh)
+    for _, ten := range ds {
+        tin := ThongDiep{
+            NguoiGui: ten,
+            NoiDung:  "Xin chào từ goroutine!",
+        }
+        kenh <- tin
+    }
+}
+
+func main() {
+    kenh := make(chan ThongDiep)
+    ds := []string{"An", "Bình", "Chi"}
+    mau := \`func var return trong chuỗi raw không bị dịch\`
+
+    go guiTin(kenh, ds)
+
+    for tin := range kenh {
+        fmt.Printf("%s: %s\\n", tin.NguoiGui, tin.NoiDung)
+    }
+
+    switch len(ds) {
+    case 0:
+        fmt.Println("Danh sách trống")
+    default:
+        fmt.Println("Ghi chú:", mau)
+    }
+}
+`,
+    },
+    {
+      id: `uni-sh-${now}`,
+      name: 'trien_khai.sh',
+      folder: 'da_ngon_ngu',
+      targetLang: 'javascript',
+      universalLang: 'shell',
+      origin: 'universal',
+      updatedAt: now - 600,
+      content: `#!/usr/bin/env bash
+# Ví dụ Shell/Bash — shebang (#!), comment (#) và biến $VAR luôn được giữ nguyên!
+set -euo pipefail
+
+readonly THU_MUC_RA="ban_dung"
+export MOI_TRUONG="san_xuat"
+
+function in_tieu_de() {
+  local noi_dung="$1"
+  echo "=== $noi_dung ($MOI_TRUONG) ==="
+}
+
+in_tieu_de "Bắt đầu kiểm tra dự án"
+
+if [ ! -d "$THU_MUC_RA" ]; then
+  mkdir -p "$THU_MUC_RA"
+  echo "Đã tạo thư mục: $THU_MUC_RA"
+else
+  echo "Thư mục đã tồn tại: $THU_MUC_RA"
+fi
+
+for buoc in kiem_thu dong_goi hoan_tat; do
+  echo "- Đang chạy bước: $buoc"
+done
+
+exit 0
+`,
+    },
+    {
+      id: `uni-kt-${now}`,
+      name: 'chia_se.kt',
+      folder: 'da_ngon_ngu',
+      targetLang: 'javascript',
+      universalLang: 'kotlin',
+      origin: 'universal',
+      updatedAt: now - 700,
+      content: `// Ví dụ Kotlin Multiplatform (commonMain) — rê chuột vào từ khóa để xem chú thích!
+package vn.vietcode.kmp
+
+expect fun tenNenTang(): String
+
+actual fun tenNenTang(): String {
+    return "Android / iOS / Desktop"
+}
+
+data class HocVien(val ten: String, val diem: Double)
+
+sealed class KetQuaTai {
+    data class ThanhCong(val duLieu: HocVien) : KetQuaTai()
+    data class ThatBai(val thongDiep: String) : KetQuaTai()
+}
+
+object BoXuLy {
+    suspend fun taiDuLieu(hopLe: Boolean): KetQuaTai {
+        val ghiChu = """
+            Chuỗi raw 3 nháy: fun val var expect actual giữ nguyên 100%
+        """
+        if (!hopLe) {
+            return KetQuaTai.ThatBai(ghiChu)
+        }
+        return KetQuaTai.ThanhCong(HocVien("Minh", 9.5))
+    }
+}
+
+fun xuLyKetQua(kq: KetQuaTai): Unit {
+    when (kq) {
+        is KetQuaTai.ThanhCong -> println("Chào \${kq.duLieu.ten} trên \${tenNenTang()}")
+        is KetQuaTai.ThatBai -> println("Lỗi: \${kq.thongDiep}")
+    }
+}
 `,
     },
   ];
