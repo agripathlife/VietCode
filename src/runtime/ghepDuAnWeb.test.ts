@@ -95,3 +95,12 @@ test('ghepTepWebCucBo tự chuyển mã tệp CSS/JS tiếng Việt (.vn)', () =
   assert.ok(res.html.includes('background: #112233'));
   assert.ok(res.html.includes('console.log("Chạy từ file JS tiếng Việt")'));
 });
+
+test('ghepTepWebCucBo tự inline ảnh .svg cục bộ thành data URI', () => {
+  const htmlFile = taoTep('h', 'web', 'index.html', '<body><img src="./assets/logo.svg" alt="logo" /></body>');
+  const svgFile = taoTep('s', 'web/assets', 'logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>');
+
+  const res = ghepTepWebCucBo(htmlFile.content, htmlFile, [htmlFile, svgFile]);
+  assert.ok(res.html.includes('src="data:image/svg+xml;charset=utf-8,'));
+  assert.ok(res.html.includes('alt="logo"'));
+});

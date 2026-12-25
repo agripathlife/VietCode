@@ -19,6 +19,7 @@ import { ExplorerPanel } from './components/ExplorerPanel';
 import { FileTabBar } from './components/FileTabBar';
 import { GitHubImportModal } from './components/GitHubImportModal';
 import { GlobalSearchPanel } from './components/GlobalSearchPanel';
+import { ImportConflictDialog } from './components/ImportConflictDialog';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import type { ThongTinBoNho } from './components/OverflowMenu';
 import { PreviewPane } from './components/PreviewPane';
@@ -29,21 +30,26 @@ import { TerminalPanel } from './components/TerminalPanel';
 import { TopBar } from './components/TopBar';
 import { TuDienPanel } from './components/TuDienPanel';
 import { taoMauDaNgonNgu } from './data/mauDaNgonNgu';
+import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
+import { useSplitResize } from './hooks/useSplitResize';
 import { ganThuocTinhDongHtml } from './runtime/ganDongSoiHover';
 import { ghepTepWebCucBo } from './runtime/ghepDuAnWeb';
-import { chayCodePython, daNapPyodide } from './runtime/pyodideRunner';
+import { chayCodePython, daNapPyodide, dungPythonNgay } from './runtime/pyodideRunner';
 import {
   taoSrcDocHtml,
   taoSrcDocJavaScript,
   type SandboxIncomingMessage,
 } from './runtime/taoSrcDoc';
 import {
+  gopTepChongTrung,
   kiemTraVaBaoVeBoNho,
   luuDuAnVaoIndexedDB,
   nhapTepTuThietBi,
   taiDuAnTuIndexedDB,
   taoBanDoChuKyTep,
+  timTepTrungDuongDan,
   xuatDuAnRaZip,
+  type ChienLuocGopTep,
 } from './storage/khoDuAn';
 import { chuyenHtmlCssThongMinh } from './transpiler/htmlCssTranspiler';
 import { suyLuanNgonNguTuTenFile, transpileVietnamese } from './transpiler/transpiler';
@@ -55,15 +61,11 @@ import {
 } from './transpiler/universal/universalEngine';
 import type { CodeViewMode, IdentifierMode, LogEntry, ProjectFile, TargetLang } from './types';
 import {
-  CAU_HINH_BO_CUC_MAC_DINH,
-  KHOA_BO_CUC_STORAGE,
   capNhatBadgeChuaDoc,
-  chuanHoaCauHinhBoCuc,
   chuoiNhanBadge,
   taoBadgeRong,
   xacDinhNhomBoCuc,
   type BadgeLogChuaDoc,
-  type CauHinhBoCuc,
   type CheDoTerminal,
 } from './utils/boCuc';
 
@@ -77,14 +79,12 @@ function taoLogId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function docCauHinhBoCuc(): CauHinhBoCuc {
-  try {
-    const raw = window.localStorage.getItem(KHOA_BO_CUC_STORAGE);
-    if (!raw) return CAU_HINH_BO_CUC_MAC_DINH;
-    return chuanHoaCauHinhBoCuc(JSON.parse(raw) as Partial<CauHinhBoCuc>);
-  } catch {
-    return CAU_HINH_BO_CUC_MAC_DINH;
-  }
+interface PendingImportState {
+  files: ProjectFile[];
+  summary: string;
+  sourceLabel: string;
+  duplicatePaths: string[];
+  switchToVi: boolean;
 }
 
 export default function App() {
@@ -113,9 +113,7 @@ export default function App() {
   const [githubModalOpen, setGithubModalOpen] = useState(false);
   const [quickOpenOpen, setQuickOpenOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-
-  // Kích thước các khung chia (desktop, nhớ trong localStorage)
-  const [layoutSizes, setLayoutSizes] = useState<CauHinhBoCuc>(() => docCauHinhBoCuc());
+  const [pendingImport, setPendingImport] = useState<PendingImportState | null>(null);
 
   // Runtime, Log & Badge chưa đọc
   const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -153,6 +151,14 @@ export default function App() {
   const currentTerminalState = isWebMode ? webTerminalState : cliTerminalState;
   const setCurrentTerminalState = isWebMode ? setWebTerminalState : setCliTerminalState;
 
+  const {
+    layoutSizes,
+    setLayoutSizes,
+    startResizeSidebar,
+    startResizeRightPane,
+    startResizeTerminal,
+  } = useSplitResize({ isWebMode, sidebarOpen, mainRowRef, workspaceRef });
+
   const isExternalRuntime =
     isUniversalFile && activeFile?.universalLang
       ? layProfileNgonNgu(activeFile.universalLang).runtime === 'external'
@@ -186,15 +192,6 @@ export default function App() {
       setUnreadBadge(taoBadgeRong());
     }
   }, [isDesktop, currentTerminalState, mobileView, unreadBadge.total]);
-
-  // Lưu kích thước khung kéo vào localStorage
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(KHOA_BO_CUC_STORAGE, JSON.stringify(layoutSizes));
-    } catch {
-      // Bỏ qua nếu môi trường chặn localStorage
-    }
-  }, [layoutSizes]);
 
   const themLog = useCallback(
     (level: LogEntry['level'], message: string, vnLine?: number, sourceFile?: string) => {
@@ -283,6 +280,17 @@ export default function App() {
         }
         if (data.type === 'VC_CLEAR_HOVER') {
           setHoveredLine(null);
+          return;
+        }
+        if (data.type === 'VC_CLICK_LINE') {
+          if (!inspectHoverRef.current) return;
+          if (typeof data.line === 'number' && Number.isFinite(data.line) && data.line >= 1) {
+            const targetLine = Math.floor(data.line);
+            setHoveredLine(targetLine);
+            setEditorSubTab('edit');
+            if (window.innerWidth < 1024) setMobileView('editor');
+            editorRef.current?.revealLine(targetLine);
+          }
           return;
         }
         return;
@@ -605,18 +613,54 @@ export default function App() {
     themLog('system', `Đã xóa tệp ${deletedName}`);
   }, [deleteTarget, activeId, themLog]);
 
+  const apDungNhapTep = useCallback(
+    (incoming: ProjectFile[], summary: string, strategy: ChienLuocGopTep, switchToVi: boolean) => {
+      const merged = gopTepChongTrung(files, incoming, strategy);
+      setFiles(merged.nextFiles);
+      if (merged.firstFocusId) {
+        if (merged.firstFocusId !== activeId) {
+          setHasRunOnce(false);
+          setSrcDoc('');
+          setHoveredLine(null);
+        }
+        setOpenIds((prev) =>
+          prev.includes(merged.firstFocusId!) ? prev : [...prev, merged.firstFocusId!]
+        );
+        setActiveId(merged.firstFocusId);
+        if (switchToVi) setCodeViewMode('vi');
+        setEditorSubTab('edit');
+        setMobileView('editor');
+      }
+      const details: string[] = [];
+      if (merged.overwrittenCount > 0) details.push(`ghi đè ${merged.overwrittenCount}`);
+      if (merged.copiedCount > 0) details.push(`tạo bản sao ${merged.copiedCount}`);
+      if (merged.skippedCount > 0) details.push(`bỏ qua ${merged.skippedCount} tệp trùng`);
+      const extra = details.length > 0 ? ` [${details.join(', ')}]` : '';
+      themLog('system', `${summary}${extra}`);
+    },
+    [activeId, files, themLog]
+  );
+
+  const xuLyNhapCoKiemTraTrung = useCallback(
+    (incoming: ProjectFile[], summary: string, sourceLabel: string, switchToVi: boolean) => {
+      if (incoming.length === 0) return;
+      const duplicatePaths = timTepTrungDuongDan(files, incoming);
+      if (duplicatePaths.length > 0) {
+        setPendingImport({ files: incoming, summary, sourceLabel, duplicatePaths, switchToVi });
+        return;
+      }
+      apDungNhapTep(incoming, summary, 'overwrite', switchToVi);
+    },
+    [files, apDungNhapTep]
+  );
+
   const handleImportUniversalFiles = useCallback(
     (imported: ProjectFile[], summary: string) => {
       if (imported.length === 0) return;
-      setFiles((prev) => [...prev, ...imported]);
-      setOpenIds((prev) => [...prev, imported[0].id]);
-      setActiveId(imported[0].id);
-      setCodeViewMode('vi');
-      setEditorSubTab('edit');
-      setMobileView('editor');
-      themLog('system', summary);
+      const firstFolder = imported[0]?.folder?.split('/')[0] || 'GitHub';
+      xuLyNhapCoKiemTraTrung(imported, summary, firstFolder, true);
     },
-    [themLog]
+    [xuLyNhapCoKiemTraTrung]
   );
 
   const handleLoadOfflineSamples = useCallback(() => {
@@ -703,12 +747,17 @@ export default function App() {
         if (result.skippedTooLarge > 0) extras.push(`bỏ qua ${result.skippedTooLarge} tệp > 2MB`);
         if (result.skippedSystem > 0) extras.push(`bỏ qua ${result.skippedSystem} tệp hệ thống`);
         const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
-        themLog('system', `Đã tải lên ${normalized.length} tệp từ thiết bị${suffix}.`);
+        xuLyNhapCoKiemTraTrung(
+          normalized,
+          `Đã tải lên ${normalized.length} tệp từ thiết bị${suffix}.`,
+          selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} tệp tải lên`,
+          normalized[0].origin === 'universal'
+        );
       } catch (err) {
         themLog('error', `Lỗi khi tải tệp: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [themLog]
+    [themLog, xuLyNhapCoKiemTraTrung]
   );
 
   const handleConvertWebToVi = useCallback(() => {
@@ -914,10 +963,12 @@ export default function App() {
 
   const handleStop = useCallback(() => {
     const wasPython = isRunningPython;
+    const terminatedWorker = wasPython ? dungPythonNgay() : false;
     activeRunIdRef.current = '';
     runLogCountRef.current = 0;
     runLogCappedRef.current = false;
     setIsRunningPython(false);
+    if (terminatedWorker) setPyodideReady(false);
     setHasRunOnce(false);
     setHoveredLine(null);
     setSrcDoc('');
@@ -925,7 +976,7 @@ export default function App() {
     themLog(
       'system',
       wasPython
-        ? 'Đã ngắt nhận kết quả từ phiên Python hiện tại (lưu ý: vòng lặp Python đồng bộ đang chạy trên luồng chính sẽ tự dừng khi kết thúc).'
+        ? 'Đã dừng ngay phiên Python (đã ngắt Web Worker). Lần chạy Python tiếp theo sẽ tự khởi tạo lại.'
         : 'Đã dừng chương trình và ngắt khung sandbox hiện tại.'
     );
   }, [isRunningPython, themLog]);
@@ -955,97 +1006,11 @@ export default function App() {
     [sidebarOpen, sidebarTab]
   );
 
-  // Phím tắt toàn cục: Ctrl+Enter / F5 / Ctrl+P / Ctrl+Shift+F
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key === 'Enter') {
-        e.preventDefault();
-        handleRun();
-      } else if (e.key === 'F5') {
-        e.preventDefault();
-        handleRun();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        setQuickOpenOpen(true);
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        openGlobalSearch();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleRun, openGlobalSearch]);
-
-  // Kéo thay đổi độ rộng sidebar trái (Pointer Events)
-  const startResizeSidebar = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startWidth = layoutSizes.sidebarWidth;
-    const onMove = (ev: PointerEvent) => {
-      const next = Math.min(440, Math.max(200, startWidth + (ev.clientX - startX)));
-      setLayoutSizes((prev) => ({ ...prev, sidebarWidth: next }));
-    };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-  };
-
-  // Kéo thay đổi tỉ lệ trái-phải (hỗ trợ lưu riêng cho chế độ Web và CLI)
-  const startResizeRightPane = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const row = mainRowRef.current;
-    if (!row) return;
-    const startX = e.clientX;
-    const rect = row.getBoundingClientRect();
-    const railAndDrawer = 44 + (sidebarOpen ? layoutSizes.sidebarWidth : 0);
-    const available = rect.width - railAndDrawer;
-    const startRatio = isWebMode ? layoutSizes.webRightRatio : layoutSizes.cliRightRatio;
-    const onMove = (ev: PointerEvent) => {
-      if (available <= 300) return;
-      const delta = (startX - ev.clientX) / available;
-      const minR = isWebMode ? 0.25 : 0.28;
-      const next = Math.min(0.7, Math.max(minR, startRatio + delta));
-      setLayoutSizes((prev) =>
-        isWebMode ? { ...prev, webRightRatio: next } : { ...prev, cliRightRatio: next }
-      );
-    };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-  };
-
-  // Kéo thay đổi chiều cao Terminal (chế độ Web)
-  const startResizeTerminal = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const ws = workspaceRef.current;
-    if (!ws) return;
-    const startY = e.clientY;
-    const startHeight = layoutSizes.terminalHeight;
-    const maxH = Math.max(220, ws.getBoundingClientRect().height * 0.65);
-    const onMove = (ev: PointerEvent) => {
-      const next = Math.min(maxH, Math.max(110, startHeight + (startY - ev.clientY)));
-      setLayoutSizes((prev) => ({ ...prev, terminalHeight: next }));
-    };
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-  };
+  useGlobalShortcuts({
+    onRun: handleRun,
+    onQuickOpen: () => setQuickOpenOpen(true),
+    onGlobalSearch: openGlobalSearch,
+  });
 
   const activeRightRatio = isWebMode ? layoutSizes.webRightRatio : layoutSizes.cliRightRatio;
   const badgeText = chuoiNhanBadge(unreadBadge);
@@ -1673,6 +1638,27 @@ export default function App() {
         onClose={() => setGithubModalOpen(false)}
         onImportFiles={handleImportUniversalFiles}
         onLoadOfflineSamples={handleLoadOfflineSamples}
+      />
+
+      <ImportConflictDialog
+        open={Boolean(pendingImport)}
+        sourceLabel={pendingImport?.sourceLabel ?? ''}
+        totalIncoming={pendingImport?.files.length ?? 0}
+        duplicatePaths={pendingImport?.duplicatePaths ?? []}
+        onResolve={(strategy) => {
+          if (!pendingImport) return;
+          apDungNhapTep(
+            pendingImport.files,
+            pendingImport.summary,
+            strategy,
+            pendingImport.switchToVi
+          );
+          setPendingImport(null);
+        }}
+        onCancel={() => {
+          setPendingImport(null);
+          themLog('system', 'Đã hủy nhập tệp vì trùng đường dẫn.');
+        }}
       />
 
       <ConfirmDialog

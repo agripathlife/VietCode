@@ -38,3 +38,10 @@ test('taoSrcDocJavaScript và taoSrcDocHtml nhúng bộ giới hạn chống spa
   assert.ok(jsOut.includes('__vcLines.length < 250'));
   assert.ok(jsOut.includes('Đã chặn thêm log sau'));
 });
+
+test('taoSrcDocHtml nhúng VC_CLICK_LINE cho Alt+Click nhảy dòng mà vẫn giữ nguyên số dòng', () => {
+  const htmlOut = taoSrcDocHtml('<!doctype html>\n<html>\n<head></head>\n<body></body>\n</html>', 'run-5');
+  assert.equal(htmlOut.split('\n').length, 5);
+  assert.ok(htmlOut.includes('VC_CLICK_LINE'));
+  assert.ok(htmlOut.includes('Alt+Click'));
+});

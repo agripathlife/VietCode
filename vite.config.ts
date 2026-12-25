@@ -65,10 +65,31 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          // Cho phép cache bundle Monaco Editor lớn khi chạy offline
-          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+          // Chỉ precache lõi ứng dụng; tách các worker ngôn ngữ nặng (ts/css/html/json ~15.7 MB) sang CacheFirst khi dùng tới
+          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,ttf,wasm}'],
+          globIgnores: [
+            '**/ts.worker-*.js',
+            '**/css.worker-*.js',
+            '**/html.worker-*.js',
+            '**/json.worker-*.js',
+            '**/assets/aistudio/**',
+          ],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/(?:ts|css|html|json)\.worker-.*\.js$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'vietcode-monaco-workers-v1',
+                expiration: {
+                  maxEntries: 12,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               // Cache Pyodide WebAssembly sau lần tải đầu để chạy Python mượt hơn khi mất mạng
               urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/pyodide\/v0\.26\.4\/full\/.*/i,

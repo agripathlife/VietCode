@@ -34,6 +34,35 @@ function khoaTep(id: string): string {
 }
 
 /**
+ * Băm nhanh chuỗi nội dung (FNV-1a 32-bit) để phát hiện thay đổi kể cả khi độ dài nội dung không đổi.
+ */
+function bamNoiDungNhe(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function taoChuKyTep(file: ProjectFile): string {
+  const gh = file.githubMeta
+    ? `${file.githubMeta.owner}/${file.githubMeta.repo}@${file.githubMeta.branch}:${file.githubMeta.path}`
+    : '';
+  return [
+    file.updatedAt,
+    file.folder,
+    file.name,
+    file.targetLang,
+    file.origin ?? '',
+    file.universalLang ?? '',
+    gh,
+    file.content.length,
+    bamNoiDungNhe(file.content),
+  ].join('|');
+}
+
+/**
  * Tính phần chênh lệch tối thiểu để chỉ ghi xuống IndexedDB những tệp mới hoặc vừa sửa,
  * tránh ghi đè toàn bộ mảng tệp mỗi 300ms khi dự án có nhiều file.
  */
@@ -48,7 +77,7 @@ export function taoBangDongBoDuAn(
   for (const file of files) {
     seen.add(file.id);
     nextIds.push(file.id);
-    const sig = `${file.updatedAt}:${file.folder}:${file.name}:${file.targetLang}:${file.origin ?? ''}:${file.content.length}`;
+    const sig = taoChuKyTep(file);
     if (prevSignatures.get(file.id) !== sig) {
       toPut.push(file);
     }
@@ -67,10 +96,7 @@ export function taoBangDongBoDuAn(
 export function taoBanDoChuKyTep(files: ProjectFile[]): Map<string, string> {
   const map = new Map<string, string>();
   for (const file of files) {
-    map.set(
-      file.id,
-      `${file.updatedAt}:${file.folder}:${file.name}:${file.targetLang}:${file.origin ?? ''}:${file.content.length}`
-    );
+    map.set(file.id, taoChuKyTep(file));
   }
   return map;
 }
@@ -220,6 +246,124 @@ export async function luuDuAnVaoIndexedDB(
 export function layDuongDanFile(file: Pick<ProjectFile, 'folder' | 'name'>): string {
   const folder = file.folder.trim().replace(/^\/+|\/+$/g, '');
   return folder ? `${folder}/${file.name}` : file.name;
+}
+
+export type ChienLuocGopTep = 'overwrite' | 'copy' | 'skip';
+
+export interface KetQuaGopTep {
+  nextFiles: ProjectFile[];
+  addedCount: number;
+  overwrittenCount: number;
+  skippedCount: number;
+  copiedCount: number;
+  firstFocusId: string | null;
+}
+
+/**
+ * Tìm danh sách đường dẫn đã tồn tại trong dự án khi chuẩn bị nhập thêm tệp.
+ */
+export function timTepTrungDuongDan(
+  existing: Pick<ProjectFile, 'folder' | 'name'>[],
+  incoming: Pick<ProjectFile, 'folder' | 'name'>[]
+): string[] {
+  const existingKeys = new Set(existing.map((f) => layDuongDanFile(f).toLowerCase()));
+  const duplicates: string[] = [];
+  const seen = new Set<string>();
+  for (const file of incoming) {
+    const full = layDuongDanFile(file);
+    const key = full.toLowerCase();
+    if (existingKeys.has(key) && !seen.has(key)) {
+      seen.add(key);
+      duplicates.push(full);
+    }
+  }
+  return duplicates;
+}
+
+function taoTenBanSao(name: string, folder: string, usedKeys: Set<string>): string {
+  const dot = name.lastIndexOf('.');
+  const hasExt = dot > 0;
+  const stem = hasExt ? name.slice(0, dot) : name;
+  const ext = hasExt ? name.slice(dot) : '';
+  let idx = 1;
+  while (idx < 1000) {
+    const candidate = `${stem} (${idx})${ext}`;
+    const key = layDuongDanFile({ folder, name: candidate }).toLowerCase();
+    if (!usedKeys.has(key)) {
+      usedKeys.add(key);
+      return candidate;
+    }
+    idx += 1;
+  }
+  return `${stem}-${Date.now()}${ext}`;
+}
+
+/**
+ * Gộp danh sách tệp mới vào dự án theo chiến lược chống trùng đường dẫn.
+ */
+export function gopTepChongTrung(
+  existing: ProjectFile[],
+  incoming: ProjectFile[],
+  strategy: ChienLuocGopTep
+): KetQuaGopTep {
+  const nextFiles = [...existing];
+  const indexByPath = new Map<string, number>();
+  const usedKeys = new Set<string>();
+  for (let i = 0; i < nextFiles.length; i += 1) {
+    const key = layDuongDanFile(nextFiles[i]).toLowerCase();
+    indexByPath.set(key, i);
+    usedKeys.add(key);
+  }
+
+  let addedCount = 0;
+  let overwrittenCount = 0;
+  let skippedCount = 0;
+  let copiedCount = 0;
+  let firstFocusId: string | null = null;
+
+  for (const file of incoming) {
+    const key = layDuongDanFile(file).toLowerCase();
+    const matchIndex = indexByPath.get(key);
+
+    if (matchIndex === undefined) {
+      nextFiles.push(file);
+      indexByPath.set(key, nextFiles.length - 1);
+      usedKeys.add(key);
+      addedCount += 1;
+      if (!firstFocusId) firstFocusId = file.id;
+      continue;
+    }
+
+    if (strategy === 'skip') {
+      skippedCount += 1;
+      continue;
+    }
+
+    if (strategy === 'overwrite') {
+      const old = nextFiles[matchIndex];
+      nextFiles[matchIndex] = { ...file, id: old.id };
+      overwrittenCount += 1;
+      if (!firstFocusId) firstFocusId = old.id;
+      continue;
+    }
+
+    // strategy === 'copy'
+    const newName = taoTenBanSao(file.name, file.folder, usedKeys);
+    const copied: ProjectFile = { ...file, name: newName };
+    nextFiles.push(copied);
+    indexByPath.set(layDuongDanFile(copied).toLowerCase(), nextFiles.length - 1);
+    copiedCount += 1;
+    if (!firstFocusId) firstFocusId = copied.id;
+  }
+
+  return {
+    nextFiles,
+    addedCount,
+    overwrittenCount,
+    skippedCount,
+    copiedCount,
+    firstFocusId,
+  };
 }
 
 /**

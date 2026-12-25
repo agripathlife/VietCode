@@ -3,10 +3,12 @@ import test from 'node:test';
 import JSZip from 'jszip';
 import {
   coChuKyZip,
+  gopTepChongTrung,
   nhapDuAnTuZipBuffer,
   nhapTepTuThietBi,
   taoBanDoChuKyTep,
   taoBangDongBoDuAn,
+  timTepTrungDuongDan,
   tinhDungLuongByteDuAn,
 } from './khoDuAn.ts';
 import { chuyenHtmlCssThongMinh, coTheChuyenHtmlCss } from '../transpiler/htmlCssTranspiler.ts';
@@ -109,3 +111,63 @@ test('tinhDungLuongByteDuAn tính đúng byte UTF-8 tiếng Việt có dấu', (
   assert.equal(bytes, new TextEncoder().encode('Việt').byteLength);
   assert.ok(bytes > 4);
 });
+
+test('taoBangDongBoDuAn phát hiện nội dung đổi cùng độ dài và metadata githubMeta', () => {
+  const f1 = {
+    id: '1',
+    name: 'app.ts',
+    folder: 'repo',
+    content: 'const a = 1;',
+    targetLang: 'javascript' as const,
+    origin: 'universal' as const,
+    universalLang: 'typescript' as const,
+    updatedAt: 100,
+  };
+  const prev = taoBanDoChuKyTep([f1]);
+  const f1SameLen = { ...f1, content: 'const a = 2;' };
+  assert.deepEqual(
+    taoBangDongBoDuAn(prev, [f1SameLen]).toPut.map((f) => f.id),
+    ['1']
+  );
+
+  const f1Meta = {
+    ...f1,
+    githubMeta: { owner: 'u', repo: 'r', branch: 'main', path: 'app.ts' },
+  };
+  assert.deepEqual(
+    taoBangDongBoDuAn(prev, [f1Meta]).toPut.map((f) => f.id),
+    ['1']
+  );
+});
+
+test('timTepTrungDuongDan và gopTepChongTrung xử lý đúng cả 3 chiến lược overwrite/skip/copy', () => {
+  const existing = [
+    { id: 'e1', name: 'main.js', folder: 'demo', content: 'old', targetLang: 'javascript' as const, updatedAt: 1 },
+  ];
+  const incoming = [
+    { id: 'i1', name: 'main.js', folder: 'demo', content: 'new', targetLang: 'javascript' as const, updatedAt: 2 },
+    { id: 'i2', name: 'util.js', folder: 'demo', content: 'util', targetLang: 'javascript' as const, updatedAt: 2 },
+  ];
+
+  assert.deepEqual(timTepTrungDuongDan(existing, incoming), ['demo/main.js']);
+
+  const over = gopTepChongTrung(existing, incoming, 'overwrite');
+  assert.equal(over.nextFiles.length, 2);
+  assert.equal(over.nextFiles[0].id, 'e1');
+  assert.equal(over.nextFiles[0].content, 'new');
+  assert.equal(over.overwrittenCount, 1);
+  assert.equal(over.addedCount, 1);
+
+  const skipped = gopTepChongTrung(existing, incoming, 'skip');
+  assert.equal(skipped.nextFiles.length, 2);
+  assert.equal(skipped.nextFiles[0].content, 'old');
+  assert.equal(skipped.skippedCount, 1);
+  assert.equal(skipped.addedCount, 1);
+
+  const copied = gopTepChongTrung(existing, incoming, 'copy');
+  assert.equal(copied.nextFiles.length, 3);
+  assert.equal(copied.nextFiles[1].name, 'main (1).js');
+  assert.equal(copied.copiedCount, 1);
+  assert.equal(copied.addedCount, 1);
+});
+

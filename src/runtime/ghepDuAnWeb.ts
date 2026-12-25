@@ -166,5 +166,22 @@ export function ghepTepWebCucBo(
     }
   );
 
+  // 3) Inline ảnh SVG cục bộ (<img src="./icon.svg">) thành data URI để hiển thị offline trong iframe
+  result = result.replace(/<img\b([^>]*?)\/?>/gi, (fullMatch, attrs: string) => {
+    const src = layThuocTinh(attrs, 'src');
+    if (!src || !laDuongDanCucBo(src)) return fullMatch;
+    if (!src.split('?')[0].split('#')[0].toLowerCase().endsWith('.svg')) return fullMatch;
+
+    const found = timTepCucBo(siblingFiles, baseFolder, src);
+    if (!found) return fullMatch;
+
+    const dataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(found.content)}`;
+    const updatedAttrs = attrs.replace(
+      /\bsrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i,
+      `src="${dataUri}"`
+    );
+    return fullMatch.replace(attrs, updatedAttrs);
+  });
+
   return { html: result, inlinedCss, inlinedJs, missingRefs };
 }
