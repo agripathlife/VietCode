@@ -2,6 +2,11 @@ import type * as Monaco from 'monaco-editor';
 import { WEB_VI_DICT } from '../transpiler/htmlCssTranspiler';
 import { layDanhSachTuDien } from '../transpiler/transpiler';
 import { DANH_SACH_PROFILE } from '../transpiler/universal/universalEngine';
+import {
+  dinhDangTooltipMarkdown,
+  tachTuKhoaTaiViTri,
+  traCuuTooltipTuDien,
+} from './tuDienHover';
 
 export const VNLANG_ID = 'vnlang';
 export const VNLANG_PY_ID = 'vnlang-py';
@@ -435,6 +440,29 @@ export function dangKyNgonNguVietCode(monaco: typeof Monaco): void {
   monaco.languages.registerCompletionItemProvider(VNLANG_ID, taoCompletionProvider());
   monaco.languages.registerCompletionItemProvider(VNLANG_PY_ID, taoCompletionProvider());
 
+  // Hover Tooltip hướng dẫn từ khóa tiếng Việt tái sử dụng trực tiếp từ điển hiện có
+  const taoHoverProvider = (isPython: boolean): Monaco.languages.HoverProvider => ({
+    provideHover: (model, position) => {
+      const lineText = model.getLineContent(position.lineNumber);
+      const token = tachTuKhoaTaiViTri(lineText, position.column);
+      if (!token) return null;
+      const info = traCuuTooltipTuDien(token, isPython);
+      if (!info) return null;
+      return {
+        range: {
+          startLineNumber: position.lineNumber,
+          endLineNumber: position.lineNumber,
+          startColumn: token.startColumn,
+          endColumn: token.endColumn,
+        },
+        contents: [{ value: dinhDangTooltipMarkdown(info) }],
+      };
+    },
+  });
+
+  monaco.languages.registerHoverProvider(VNLANG_ID, taoHoverProvider(false));
+  monaco.languages.registerHoverProvider(VNLANG_PY_ID, taoHoverProvider(true));
+
   // Chủ đề tối gọn, tương phản tốt với dấu tiếng Việt
   monaco.editor.defineTheme(VIETCODE_THEME_ID, {
     base: 'vs-dark',
@@ -471,6 +499,9 @@ export function dangKyNgonNguVietCode(monaco: typeof Monaco): void {
       'editorSuggestWidget.background': '#1b1d24',
       'editorSuggestWidget.border': '#2e323e',
       'editorSuggestWidget.selectedBackground': '#253147',
+      'editorHoverWidget.background': '#1b1d24',
+      'editorHoverWidget.border': '#323745',
+      'editorHoverWidget.foreground': '#e2e8f0',
     },
   });
 }

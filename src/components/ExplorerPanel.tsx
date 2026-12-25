@@ -7,6 +7,7 @@ import {
   FolderOpen,
   FolderPlus,
   GitBranch,
+  Globe,
   Pencil,
   Trash2,
   Upload,
@@ -23,6 +24,7 @@ interface ExplorerPanelProps {
   onRequestDeleteFile: (file: ProjectFile) => void;
   onImportFiles: (files: File[]) => void;
   onOpenGitHub: () => void;
+  onOpenUrlImport: () => void;
   onIdentifierModeChange: (mode: IdentifierMode) => void;
 }
 
@@ -61,6 +63,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
   onRequestDeleteFile,
   onImportFiles,
   onOpenGitHub,
+  onOpenUrlImport,
   onIdentifierModeChange,
 }) => {
   const [creatingMode, setCreatingMode] = useState<'file' | 'folder' | null>(null);
@@ -225,6 +228,16 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
           </button>
           <button
             type="button"
+            onClick={onOpenUrlImport}
+            aria-label="Nhập trực tiếp từ URL website"
+            data-testid="open-url-import-btn"
+            title="Nhập URL website / Dán HTML"
+            className="rounded p-1 text-cyan-400 transition-colors hover:bg-[#262a35] hover:text-cyan-300"
+          >
+            <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             onClick={onOpenGitHub}
             aria-label="Mở dự án GitHub hoặc nạp mẫu Rust, C, C++"
             title="Mở repo GitHub / Mẫu đa ngôn ngữ"
@@ -345,15 +358,25 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
 
         {files.length === 0 && (
           <div className="space-y-2.5 p-4 text-center text-xs text-gray-400">
-            <p>Chưa có tệp nào. Tạo tệp mới hoặc tải tệp lẻ / file ZIP từ thiết bị.</p>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-100 hover:bg-[#2e3240]"
-            >
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Tải tệp / ZIP</span>
-            </button>
+            <p>Chưa có tệp nào. Tạo tệp mới, nhập từ URL hoặc tải tệp lẻ / file ZIP.</p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenUrlImport}
+                className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-950/30 px-3 py-1.5 text-xs font-medium text-cyan-200 hover:bg-cyan-900/40"
+              >
+                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Nhập URL</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-100 hover:bg-[#2e3240]"
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Tải tệp / ZIP</span>
+              </button>
+            </div>
           </div>
         )}
       </nav>

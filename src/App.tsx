@@ -29,7 +29,9 @@ import { ShortcutsModal } from './components/ShortcutsModal';
 import { TerminalPanel } from './components/TerminalPanel';
 import { TopBar } from './components/TopBar';
 import { TuDienPanel } from './components/TuDienPanel';
+import { UrlImportModal } from './components/UrlImportModal';
 import { taoMauDaNgonNgu } from './data/mauDaNgonNgu';
+import { kiemTraCuPhapTrucTiep } from './editor/kiemTraCuPhap';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useSplitResize } from './hooks/useSplitResize';
 import { ganThuocTinhDongHtml } from './runtime/ganDongSoiHover';
@@ -85,6 +87,75 @@ interface PendingImportState {
   sourceLabel: string;
   duplicatePaths: string[];
   switchToVi: boolean;
+  autoRunPreview?: boolean;
+}
+
+/**
+ * Kiểm tra nhanh trước khi Live Reload iframe HTML: chặn cập nhật khi đang gõ dở
+ * thẻ HTML (<div), chú thích <!--, hoặc lỗi ngoặc/chuỗi trong <script>/<style>
+ * để tránh chớp trắng màn hình hoặc spam lỗi runtime.
+ */
+function timLoiChanLiveReload(htmlCode: string): string | null {
+  if (!htmlCode.trim()) return 'Nội dung HTML đang trống — giữ nguyên khung xem trước cũ.';
+
+  // 1) Kiểm tra chú thích HTML chưa đóng
+  const lastOpenComment = htmlCode.lastIndexOf('<!--');
+  if (lastOpenComment >= 0) {
+    const closeAfter = htmlCode.indexOf('-->', lastOpenComment + 4);
+    if (closeAfter < 0) return 'Chú thích HTML <!-- ... --> chưa được đóng.';
+  }
+
+  // 2) Kiểm tra các khối <script> và <style> chưa đóng hoặc lỗi ngoặc/chuỗi bên trong
+  const blockRe = /<(script|style)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
+  let match: RegExpExecArray | null;
+  let stripped = htmlCode;
+  while ((match = blockRe.exec(htmlCode)) !== null) {
+    const tag = match[1].toLowerCase();
+    const inner = match[2];
+    const issues = kiemTraCuPhapTrucTiep(inner, 'javascript');
+    const fatal = issues.find((it) => it.severity === 'error');
+    if (fatal) {
+      return `Đang gõ dở <${tag}> (${fatal.message}) — giữ nguyên bản xem trước hợp lệ gần nhất.`;
+    }
+    stripped = stripped.replace(match[0], '');
+  }
+
+  // 3) Kiểm tra thẻ mở <script / <style chưa có thẻ đóng tương ứng
+  const openScriptCount = (htmlCode.match(/<script\b[^>]*>/gi) ?? []).length;
+  const closeScriptCount = (htmlCode.match(/<\/script\s*>/gi) ?? []).length;
+  if (openScriptCount > closeScriptCount) {
+    return 'Thẻ <script> chưa được đóng — tạm giữ nguyên bản xem trước cũ.';
+  }
+  const openStyleCount = (htmlCode.match(/<style\b[^>]*>/gi) ?? []).length;
+  const closeStyleCount = (htmlCode.match(/<\/style\s*>/gi) ?? []).length;
+  if (openStyleCount > closeStyleCount) {
+    return 'Thẻ <style> chưa được đóng — tạm giữ nguyên bản xem trước cũ.';
+  }
+
+  // 4) Kiểm tra dấu '<' mở thẻ chưa đóng '>' (tránh giật khi đang gõ thẻ mới)
+  const cleanNoComments = stripped.replace(/<!--[\s\S]*?-->/g, '');
+  let inTag = false;
+  let quote: string | null = null;
+  for (let i = 0; i < cleanNoComments.length; i += 1) {
+    const ch = cleanNoComments[i];
+    if (quote) {
+      if (ch === quote && cleanNoComments[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (inTag) {
+      if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === '>') inTag = false;
+    } else if (ch === '<') {
+      const next = cleanNoComments[i + 1] ?? '';
+      if (/[a-zA-Z/!\p{L}_]/u.test(next)) {
+        inTag = true;
+      }
+    }
+  }
+  if (quote) return 'Thuộc tính HTML đang mở dấu nháy chưa đóng — tạm giữ bản xem trước cũ.';
+  if (inTag) return 'Thẻ HTML đang gõ dở (thiếu dấu >) — tạm giữ bản xem trước cũ.';
+
+  return null;
 }
 
 export default function App() {
@@ -111,6 +182,7 @@ export default function App() {
   // Mobile view & modals
   const [mobileView, setMobileView] = useState<MobileView>('editor');
   const [githubModalOpen, setGithubModalOpen] = useState(false);
+  const [urlModalOpen, setUrlModalOpen] = useState(false);
   const [quickOpenOpen, setQuickOpenOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImportState | null>(null);
@@ -126,6 +198,7 @@ export default function App() {
   const [isRunningPython, setIsRunningPython] = useState(false);
   const [pyodideReady, setPyodideReady] = useState(false);
   const [inspectHover, setInspectHover] = useState(true);
+  const [outlineAll, setOutlineAll] = useState(false);
   const [hoveredLine, setHoveredLine] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectFile | null>(null);
 
@@ -133,6 +206,10 @@ export default function App() {
   const runLogCountRef = useRef<number>(0);
   const runLogCappedRef = useRef<boolean>(false);
   const inspectHoverRef = useRef<boolean>(true);
+  const outlineAllRef = useRef<boolean>(false);
+  const lastLiveSignatureRef = useRef<string>('');
+  const lastLiveErrorRef = useRef<string>('');
+  const pendingAutoRunFileIdRef = useRef<string | null>(null);
   const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
   const savedSignaturesRef = useRef<Map<string, string>>(new Map());
   const editorRef = useRef<EditorPaneHandle>(null);
@@ -324,6 +401,20 @@ export default function App() {
     try {
       previewIframeRef.current?.contentWindow?.postMessage(
         { source: 'vietcode-parent', type: 'VC_SET_INSPECT', enabled: next },
+        '*'
+      );
+    } catch {
+      // Bỏ qua nếu iframe chưa sẵn sàng
+    }
+  }, []);
+
+  const handleToggleOutlineAll = useCallback(() => {
+    const next = !outlineAllRef.current;
+    outlineAllRef.current = next;
+    setOutlineAll(next);
+    try {
+      previewIframeRef.current?.contentWindow?.postMessage(
+        { source: 'vietcode-parent', type: 'VC_SET_OUTLINE_ALL', enabled: next },
         '*'
       );
     } catch {
@@ -614,7 +705,13 @@ export default function App() {
   }, [deleteTarget, activeId, themLog]);
 
   const apDungNhapTep = useCallback(
-    (incoming: ProjectFile[], summary: string, strategy: ChienLuocGopTep, switchToVi: boolean) => {
+    (
+      incoming: ProjectFile[],
+      summary: string,
+      strategy: ChienLuocGopTep,
+      switchToVi: boolean,
+      autoRunPreview = false
+    ) => {
       const merged = gopTepChongTrung(files, incoming, strategy);
       setFiles(merged.nextFiles);
       if (merged.firstFocusId) {
@@ -622,6 +719,9 @@ export default function App() {
           setHasRunOnce(false);
           setSrcDoc('');
           setHoveredLine(null);
+        }
+        if (autoRunPreview) {
+          pendingAutoRunFileIdRef.current = merged.firstFocusId;
         }
         setOpenIds((prev) =>
           prev.includes(merged.firstFocusId!) ? prev : [...prev, merged.firstFocusId!]
@@ -642,14 +742,27 @@ export default function App() {
   );
 
   const xuLyNhapCoKiemTraTrung = useCallback(
-    (incoming: ProjectFile[], summary: string, sourceLabel: string, switchToVi: boolean) => {
+    (
+      incoming: ProjectFile[],
+      summary: string,
+      sourceLabel: string,
+      switchToVi: boolean,
+      autoRunPreview = false
+    ) => {
       if (incoming.length === 0) return;
       const duplicatePaths = timTepTrungDuongDan(files, incoming);
       if (duplicatePaths.length > 0) {
-        setPendingImport({ files: incoming, summary, sourceLabel, duplicatePaths, switchToVi });
+        setPendingImport({
+          files: incoming,
+          summary,
+          sourceLabel,
+          duplicatePaths,
+          switchToVi,
+          autoRunPreview,
+        });
         return;
       }
-      apDungNhapTep(incoming, summary, 'overwrite', switchToVi);
+      apDungNhapTep(incoming, summary, 'overwrite', switchToVi, autoRunPreview);
     },
     [files, apDungNhapTep]
   );
@@ -659,6 +772,14 @@ export default function App() {
       if (imported.length === 0) return;
       const firstFolder = imported[0]?.folder?.split('/')[0] || 'GitHub';
       xuLyNhapCoKiemTraTrung(imported, summary, firstFolder, true);
+    },
+    [xuLyNhapCoKiemTraTrung]
+  );
+
+  const handleImportUrlFiles = useCallback(
+    (imported: ProjectFile[], summary: string, sourceLabel: string, autoRunPreview: boolean) => {
+      if (imported.length === 0) return;
+      xuLyNhapCoKiemTraTrung(imported, summary, sourceLabel || 'URL', true, autoRunPreview);
     },
     [xuLyNhapCoKiemTraTrung]
   );
@@ -939,7 +1060,19 @@ export default function App() {
         );
       }
       setHoveredLine(null);
-      setSrcDoc(taoSrcDocHtml(bundled.html, runId, { inspectHover: inspectHoverRef.current }));
+      lastLiveErrorRef.current = '';
+      lastLiveSignatureRef.current = [
+        activeFile.id,
+        identifierMode,
+        activeFile.content,
+        ...files.filter((f) => f.id !== activeFile.id).map((f) => `${f.id}:${f.updatedAt}`),
+      ].join('|');
+      setSrcDoc(
+        taoSrcDocHtml(bundled.html, runId, {
+          inspectHover: inspectHoverRef.current,
+          outlineAll: outlineAllRef.current,
+        })
+      );
       setIframeKey((k) => k + 1);
       if (window.innerWidth < 1024) setMobileView('preview');
       return;
@@ -971,6 +1104,8 @@ export default function App() {
     if (terminatedWorker) setPyodideReady(false);
     setHasRunOnce(false);
     setHoveredLine(null);
+    lastLiveSignatureRef.current = '';
+    lastLiveErrorRef.current = '';
     setSrcDoc('');
     setIframeKey((k) => k + 1);
     themLog(
@@ -980,6 +1115,89 @@ export default function App() {
         : 'Đã dừng chương trình và ngắt khung sandbox hiện tại.'
     );
   }, [isRunningPython, themLog]);
+
+  // Live Reload có debounce 500ms cho HTML/JS: CHỈ hoạt động sau khi người dùng đã bấm Chạy
+  // và tự tạm dừng khi bấm Dừng; giữ nguyên khung xem trước cũ nếu đang gõ dở cú pháp lỗi.
+  const liveReloadSignature = useMemo(() => {
+    if (!hasRunOnce || targetLang !== 'html' || isExternalRuntime || !activeFile) return '';
+    return [
+      activeFile.id,
+      identifierMode,
+      activeFile.content,
+      ...files.filter((f) => f.id !== activeFile.id).map((f) => `${f.id}:${f.updatedAt}`),
+    ].join('|');
+  }, [hasRunOnce, targetLang, isExternalRuntime, activeFile, identifierMode, files]);
+
+  useEffect(() => {
+    if (!liveReloadSignature || !activeFile) return;
+    if (liveReloadSignature === lastLiveSignatureRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      try {
+        const freshTranspiled = isUniversalFile
+          ? null
+          : transpileVietnamese(activeFile.content, 'html', identifierMode);
+        const codeToRun = isUniversalFile ? activeFile.content : freshTranspiled!.code;
+        const syntaxProblem = timLoiChanLiveReload(codeToRun);
+        if (syntaxProblem) {
+          if (lastLiveErrorRef.current !== syntaxProblem) {
+            lastLiveErrorRef.current = syntaxProblem;
+            themLog('warn', syntaxProblem);
+          }
+          return;
+        }
+
+        const lineMapArr = freshTranspiled?.lineMap?.length
+          ? (() => {
+              const arr: number[] = [];
+              for (const entry of freshTranspiled.lineMap) {
+                if (entry.targetLine >= 1 && entry.sourceLine >= 1) {
+                  arr[entry.targetLine - 1] = entry.sourceLine;
+                }
+              }
+              return arr;
+            })()
+          : undefined;
+
+        const tagged = ganThuocTinhDongHtml(codeToRun, lineMapArr);
+        const bundled = ghepTepWebCucBo(tagged.html, activeFile, files, identifierMode);
+
+        const nextRunId = `live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        activeRunIdRef.current = nextRunId;
+        runLogCountRef.current = 0;
+        runLogCappedRef.current = false;
+        lastLiveSignatureRef.current = liveReloadSignature;
+        lastLiveErrorRef.current = '';
+
+        setSrcDoc(
+          taoSrcDocHtml(bundled.html, nextRunId, {
+            inspectHover: inspectHoverRef.current,
+            outlineAll: outlineAllRef.current,
+          })
+        );
+        setIframeKey((k) => k + 1);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const warnText = `Chưa thể cập nhật Live Preview (${msg}) — giữ nguyên bản cũ.`;
+        if (lastLiveErrorRef.current !== warnText) {
+          lastLiveErrorRef.current = warnText;
+          themLog('warn', warnText);
+        }
+      }
+    }, 500);
+
+    return () => window.clearTimeout(timer);
+  }, [liveReloadSignature, activeFile, files, identifierMode, isUniversalFile, themLog]);
+
+  // Tự động mở Live Preview ngay sau khi nhập website từ URL/HTML (nếu người dùng bật tùy chọn)
+  useEffect(() => {
+    if (!pendingAutoRunFileIdRef.current || !activeFile) return;
+    if (activeFile.id !== pendingAutoRunFileIdRef.current) return;
+    pendingAutoRunFileIdRef.current = null;
+    if (activeFile.targetLang === 'html') {
+      void handleRun();
+    }
+  }, [activeFile, handleRun]);
 
   const openGlobalSearch = useCallback(() => {
     setSearchFocusTrigger((n) => n + 1);
@@ -1204,6 +1422,7 @@ export default function App() {
                     onRequestDeleteFile={setDeleteTarget}
                     onImportFiles={handleImportDeviceFiles}
                     onOpenGitHub={() => setGithubModalOpen(true)}
+                    onOpenUrlImport={() => setUrlModalOpen(true)}
                     onIdentifierModeChange={setIdentifierMode}
                   />
                 )}
@@ -1258,6 +1477,7 @@ export default function App() {
                   onRequestDeleteFile={setDeleteTarget}
                   onImportFiles={handleImportDeviceFiles}
                   onOpenGitHub={() => setGithubModalOpen(true)}
+                  onOpenUrlImport={() => setUrlModalOpen(true)}
                   onIdentifierModeChange={setIdentifierMode}
                 />
               )}
@@ -1384,9 +1604,11 @@ export default function App() {
                   isRunningPython={isRunningPython}
                   pyodideReady={pyodideReady}
                   inspectHover={inspectHover}
+                  outlineAll={outlineAll}
                   hoveredLine={hoveredLine}
                   iframeRef={previewIframeRef}
                   onToggleInspectHover={handleToggleInspectHover}
+                  onToggleOutlineAll={handleToggleOutlineAll}
                   onRun={handleRun}
                   onStop={handleStop}
                   onOpenCodeView={() => setEditorSubTab('code')}
@@ -1449,9 +1671,11 @@ export default function App() {
                     isRunningPython={isRunningPython}
                     pyodideReady={pyodideReady}
                     inspectHover={inspectHover}
+                    outlineAll={outlineAll}
                     hoveredLine={hoveredLine}
                     iframeRef={previewIframeRef}
                     onToggleInspectHover={handleToggleInspectHover}
+                    onToggleOutlineAll={handleToggleOutlineAll}
                     onRun={handleRun}
                     onStop={handleStop}
                     onOpenCodeView={() => setMobileView('code')}
@@ -1640,6 +1864,12 @@ export default function App() {
         onLoadOfflineSamples={handleLoadOfflineSamples}
       />
 
+      <UrlImportModal
+        open={urlModalOpen}
+        onClose={() => setUrlModalOpen(false)}
+        onImportFiles={handleImportUrlFiles}
+      />
+
       <ImportConflictDialog
         open={Boolean(pendingImport)}
         sourceLabel={pendingImport?.sourceLabel ?? ''}
@@ -1651,7 +1881,8 @@ export default function App() {
             pendingImport.files,
             pendingImport.summary,
             strategy,
-            pendingImport.switchToVi
+            pendingImport.switchToVi,
+            pendingImport.autoRunPreview
           );
           setPendingImport(null);
         }}

@@ -8,6 +8,15 @@ import { VIETCODE_THEME_ID, VNLANG_ID, VNLANG_PY_ID } from '../editor/vnlangConf
 import type { TranspileResult } from '../transpiler/types';
 import { layProfileNgonNgu } from '../transpiler/universal/universalEngine';
 import type { CodeViewMode, IdentifierMode, ProjectFile, TargetLang } from '../types';
+import {
+  BUOC_CO_CHU,
+  CO_CHU_MAC_DINH,
+  CO_CHU_MAX,
+  CO_CHU_MIN,
+  KHOA_CO_CHU_STORAGE,
+  chuanHoaCoChu,
+  tinhCaoDong,
+} from '../utils/coChuEditor';
 import { MobileSymbolBar } from './MobileSymbolBar';
 import { VietnameseContextMenu, type ContextMenuState } from './VietnameseContextMenu';
 
@@ -84,6 +93,47 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
     const [contextMenu, setContextMenu] = useState<ContextMenuState>({ open: false, x: 0, y: 0 });
     const [editorReady, setEditorReady] = useState(false);
     const [copiedCode, setCopiedCode] = useState(false);
+    const editorWrapRef = useRef<HTMLDivElement>(null);
+    const [fontSize, setFontSize] = useState<number>(() => {
+      if (typeof window === 'undefined') return CO_CHU_MAC_DINH;
+      try {
+        const saved = window.localStorage.getItem(KHOA_CO_CHU_STORAGE);
+        return saved ? chuanHoaCoChu(saved) : CO_CHU_MAC_DINH;
+      } catch {
+        return CO_CHU_MAC_DINH;
+      }
+    });
+
+    useEffect(() => {
+      try {
+        window.localStorage.setItem(KHOA_CO_CHU_STORAGE, String(fontSize));
+      } catch {
+        // Bỏ qua nếu trình duyệt chặn localStorage
+      }
+    }, [fontSize]);
+
+    const doiCoChu = (delta: number) => {
+      setFontSize((prev) => chuanHoaCoChu(prev + delta));
+    };
+
+    const datLaiCoChu = () => {
+      setFontSize(CO_CHU_MAC_DINH);
+    };
+
+    // Hỗ trợ Ctrl/Cmd + con lăn chuột để tăng/giảm cỡ chữ đồng bộ với nút A-/A+
+    useEffect(() => {
+      const el = editorWrapRef.current;
+      if (!el) return;
+      const onWheel = (e: WheelEvent) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const delta = e.deltaY < 0 ? BUOC_CO_CHU : -BUOC_CO_CHU;
+        setFontSize((prev) => chuanHoaCoChu(prev + delta));
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+    }, []);
 
     useEffect(() => {
       runShortcutRef.current = onRunShortcut;
@@ -370,7 +420,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                 </>
               ) : (
                 <div className="flex items-center gap-2 tabular-nums">
-                  <span className="max-w-[180px] truncate text-gray-500">
+                  <span className="max-w-[160px] truncate text-gray-500">
                     {activeFile.folder ? `${activeFile.folder}/${activeFile.name}` : activeFile.name}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -379,12 +429,50 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                   <span>{lineCount} dòng</span>
                 </div>
               )}
+
+              {/* Cụm tăng/giảm cỡ chữ trình soạn thảo (10px–28px) */}
+              <div
+                className="flex items-center gap-0.5 rounded border border-[#2d3240] bg-[#14151a] px-0.5 py-0.5"
+                role="group"
+                aria-label="Điều chỉnh cỡ chữ trình soạn thảo"
+              >
+                <button
+                  type="button"
+                  onClick={() => doiCoChu(-BUOC_CO_CHU)}
+                  disabled={fontSize <= CO_CHU_MIN}
+                  aria-label="Giảm cỡ chữ"
+                  title="Giảm cỡ chữ (Ctrl + -)"
+                  className="rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none text-gray-300 transition-colors hover:bg-[#262a35] hover:text-white disabled:opacity-35 disabled:hover:bg-transparent"
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  onClick={datLaiCoChu}
+                  data-testid="editor-font-size-value"
+                  title={`Cỡ chữ hiện tại: ${fontSize}px (bấm để đặt lại ${CO_CHU_MAC_DINH}px)`}
+                  className="min-w-[34px] rounded px-1 py-0.5 text-center font-mono text-[10px] leading-none tabular-nums text-gray-300 transition-colors hover:bg-[#262a35] hover:text-white"
+                >
+                  {fontSize}px
+                </button>
+                <button
+                  type="button"
+                  onClick={() => doiCoChu(BUOC_CO_CHU)}
+                  disabled={fontSize >= CO_CHU_MAX}
+                  aria-label="Tăng cỡ chữ"
+                  title="Tăng cỡ chữ (Ctrl + +)"
+                  className="rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none text-gray-300 transition-colors hover:bg-[#262a35] hover:text-white disabled:opacity-35 disabled:hover:bg-transparent"
+                >
+                  A+
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* Vùng Monaco Editor */}
         <div
+          ref={editorWrapRef}
           className="relative min-h-0 flex-1"
           onContextMenu={(e) => {
             if (!activeFile) return;
@@ -424,6 +512,24 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                         globalSearchRef.current();
                       }
                     );
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Equal, () =>
+                      doiCoChu(BUOC_CO_CHU)
+                    );
+                    editor.addCommand(
+                      monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Equal,
+                      () => doiCoChu(BUOC_CO_CHU)
+                    );
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.NumpadAdd, () =>
+                      doiCoChu(BUOC_CO_CHU)
+                    );
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Minus, () =>
+                      doiCoChu(-BUOC_CO_CHU)
+                    );
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.NumpadSubtract, () =>
+                      doiCoChu(-BUOC_CO_CHU)
+                    );
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Digit0, datLaiCoChu);
+                    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Numpad0, datLaiCoChu);
                   }}
                   loading={
                     <div className="flex h-full items-center justify-center bg-[#14151a] text-xs text-gray-400">
@@ -434,8 +540,8 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                     contextmenu: false,
                     fontFamily:
                       "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-                    fontSize: 13.5,
-                    lineHeight: 22,
+                    fontSize,
+                    lineHeight: tinhCaoDong(fontSize),
                     minimap: { enabled: false },
                     scrollBeyondLastLine: false,
                     wordWrap: 'on',
@@ -447,6 +553,8 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                     cursorBlinking: 'smooth',
                     suggestOnTriggerCharacters: true,
                     quickSuggestions: { other: true, comments: false, strings: false },
+                    fixedOverflowWidgets: true,
+                    hover: { delay: 250, sticky: true, above: false },
                   }}
                 />
               </div>
@@ -459,9 +567,22 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                     theme={VIETCODE_THEME_ID}
                     value={displayedCompanionCode}
                     beforeMount={() => khoiTaoMonacoNoiBo()}
-                    onMount={(editor) => {
+                    onMount={(editor, monaco) => {
                       codeEditorRef.current = editor;
                       setCodeEditorReady(true);
+                      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Equal, () =>
+                        doiCoChu(BUOC_CO_CHU)
+                      );
+                      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.NumpadAdd, () =>
+                        doiCoChu(BUOC_CO_CHU)
+                      );
+                      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Minus, () =>
+                        doiCoChu(-BUOC_CO_CHU)
+                      );
+                      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.NumpadSubtract, () =>
+                        doiCoChu(-BUOC_CO_CHU)
+                      );
+                      editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Digit0, datLaiCoChu);
                     }}
                     options={{
                       contextmenu: false,
@@ -469,8 +590,8 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                       domReadOnly: true,
                       fontFamily:
                         "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-                      fontSize: 13,
-                      lineHeight: 22,
+                      fontSize,
+                      lineHeight: tinhCaoDong(fontSize),
                       minimap: { enabled: false },
                       scrollBeyondLastLine: false,
                       wordWrap: 'on',
@@ -524,18 +645,47 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
           />
         )}
 
-        {/* Dòng thông tin nhẹ dành riêng cho mobile (desktop đã tích hợp gọn lên sub-bar) */}
+        {/* Dòng thông tin nhẹ + nút A-/A+ dành riêng cho mobile (desktop đã tích hợp gọn lên sub-bar) */}
         {activeFile && (
-          <div className="flex h-6 shrink-0 items-center justify-between border-t border-[#262a35] bg-[#1a1c23] px-3 text-[11px] text-gray-400 lg:hidden">
-            <div className="flex items-center gap-1.5 truncate">
-              <span>{activeFile.name}</span>
+          <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-t border-[#262a35] bg-[#1a1c23] px-2.5 text-[11px] text-gray-400 lg:hidden">
+            <div className="flex min-w-0 items-center gap-1.5 truncate">
+              <span className="truncate">{activeFile.name}</span>
               <span aria-hidden="true">·</span>
-              <span>{footerLangLabel}</span>
+              <span className="shrink-0">{lineCount} dòng</span>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5 tabular-nums">
-              <span>{lineCount} dòng</span>
-              <span aria-hidden="true">·</span>
+            <div className="flex shrink-0 items-center gap-2 tabular-nums">
               <span>{identifierMode === 'khong_dau' ? 'Không dấu' : 'Unicode'}</span>
+              <div
+                className="flex items-center gap-0.5 rounded border border-[#2d3240] bg-[#14151a] px-0.5 py-0.5"
+                role="group"
+                aria-label="Điều chỉnh cỡ chữ trình soạn thảo"
+              >
+                <button
+                  type="button"
+                  onClick={() => doiCoChu(-BUOC_CO_CHU)}
+                  disabled={fontSize <= CO_CHU_MIN}
+                  aria-label="Giảm cỡ chữ"
+                  className="rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none text-gray-300 disabled:opacity-35"
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  onClick={datLaiCoChu}
+                  className="min-w-[30px] text-center font-mono text-[10px] leading-none text-gray-300"
+                >
+                  {fontSize}px
+                </button>
+                <button
+                  type="button"
+                  onClick={() => doiCoChu(BUOC_CO_CHU)}
+                  disabled={fontSize >= CO_CHU_MAX}
+                  aria-label="Tăng cỡ chữ"
+                  className="rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none text-gray-300 disabled:opacity-35"
+                >
+                  A+
+                </button>
+              </div>
             </div>
           </div>
         )}

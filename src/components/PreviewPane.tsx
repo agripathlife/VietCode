@@ -7,6 +7,7 @@ import {
   Copy,
   Crosshair,
   Eye,
+  LayoutGrid,
   Play,
   RefreshCw,
   Square,
@@ -39,9 +40,11 @@ interface PreviewPaneProps {
   isRunningPython: boolean;
   pyodideReady: boolean;
   inspectHover?: boolean;
+  outlineAll?: boolean;
   hoveredLine?: number | null;
   iframeRef?: React.RefObject<HTMLIFrameElement | null>;
   onToggleInspectHover?: () => void;
+  onToggleOutlineAll?: () => void;
   onRun: () => void;
   onStop: () => void;
   onOpenCodeView?: () => void;
@@ -85,9 +88,11 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
   isRunningPython,
   pyodideReady,
   inspectHover = true,
+  outlineAll = false,
   hoveredLine = null,
   iframeRef,
   onToggleInspectHover,
+  onToggleOutlineAll,
   onRun,
   onStop,
   onOpenCodeView,
@@ -183,6 +188,16 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
         <div className="flex items-center gap-1.5 text-xs font-medium text-gray-200">
           <Eye className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
           <span>{mode === 'preview' ? 'Live Preview' : codeTabLabel}</span>
+          {mode === 'preview' && targetLang === 'html' && !isExternalRuntime && hasRunOnce && (
+            <span
+              data-testid="live-reload-indicator"
+              title="Live Reload đang bật: tự động cập nhật sau 500ms khi dừng gõ (bấm Dừng để tạm ngắt)"
+              className="ml-1 inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-emerald-300"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+              <span>Live</span>
+            </span>
+          )}
           {mode === 'code' && (
             <span className="text-[11px] font-normal tabular-nums text-gray-500">
               {isUniversalFile
@@ -202,7 +217,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
                   aria-pressed={inspectHover}
                   aria-label={inspectHover ? 'Tắt soi mã khi hover' : 'Bật soi mã khi hover'}
                   title="Bật/tắt soi dòng mã tương ứng khi di chuột vào phần tử trên Live Preview"
-                  className={`mr-0.5 flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  className={`flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
                     inspectHover
                       ? 'border border-sky-500/40 bg-sky-500/20 text-sky-300'
                       : 'border border-transparent text-gray-400 hover:bg-[#262a35] hover:text-gray-200'
@@ -210,6 +225,26 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
                 >
                   <Crosshair className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Soi hover</span>
+                </button>
+              )}
+              {targetLang === 'html' && onToggleOutlineAll && (
+                <button
+                  type="button"
+                  onClick={onToggleOutlineAll}
+                  aria-pressed={outlineAll}
+                  data-testid="toggle-outline-all"
+                  aria-label={
+                    outlineAll ? 'Tắt khung tất cả phần tử' : 'Bật khung tất cả phần tử'
+                  }
+                  title="Hiện đường viền mờ và nhãn thẻ cho tất cả phần tử HTML trên Live Preview"
+                  className={`mr-0.5 flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    outlineAll
+                      ? 'border border-cyan-400/45 bg-cyan-500/20 text-cyan-200'
+                      : 'border border-transparent text-gray-400 hover:bg-[#262a35] hover:text-gray-200'
+                  }`}
+                >
+                  <LayoutGrid className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Soi tất cả</span>
                 </button>
               )}
               {hasRunOnce && (

@@ -45,3 +45,13 @@ test('taoSrcDocHtml nhúng VC_CLICK_LINE cho Alt+Click nhảy dòng mà vẫn gi
   assert.ok(htmlOut.includes('VC_CLICK_LINE'));
   assert.ok(htmlOut.includes('Alt+Click'));
 });
+
+test('taoSrcDocHtml hỗ trợ outlineAll (Soi tất cả) trên cùng 1 dòng mà không lệch số dòng', () => {
+  const input = '<!doctype html>\n<html>\n<head></head>\n<body><div class="hop">Xin chào</div></body>\n</html>';
+  const htmlOut = taoSrcDocHtml(input, 'run-6', { outlineAll: true });
+  assert.equal(htmlOut.split('\n').length, 5);
+  assert.ok(htmlOut.includes('VC_SET_OUTLINE_ALL'));
+  assert.ok(htmlOut.includes('var outlineAll=true;'));
+  assert.ok(htmlOut.includes('data-vc-outline-style'));
+  assert.ok(htmlOut.includes('data-vc-xray-label'));
+});
