@@ -2,8 +2,10 @@ import {
   chonThuMucCucBo,
   doiTenTepTrenDia,
   ghiTepVaoDia,
+  GIOI_HAN_BYTE_TEP_CUC_BO,
   hoTroMoThuMucCucBo,
   KhoHandleTep,
+  laNoiDungNhiPhan,
   phanTichLoiQuyenTruyCap,
   quetThuMucCucBo,
   taoHoacLayHandleTep,
@@ -22,7 +24,7 @@ import type {
 } from './types';
 
 const LOI_KHONG_HO_TRO_PTY =
-  'Terminal cục bộ thật (PTY) chỉ khả dụng trên ứng dụng desktop VietCode (Tauri v2). Bản web/PWA vẫn dùng đầy đủ bảng log, Live Preview và Pyodide.';
+  'Terminal cục bộ thật (PTY) chỉ khả dụng trên ứng dụng desktop VNCODE (Tauri v2). Bản web/PWA vẫn dùng đầy đủ bảng log, Live Preview và Pyodide.';
 
 export interface WebAdapterState {
   dirHandle: TepCucBoDirHandle | null;
@@ -71,7 +73,7 @@ export function taoWebAdapter(initialState?: Partial<WebAdapterState>): Platform
 
       try {
         const dirHandle = await chonThuMucCucBo();
-        const scanned = await quetThuMucCucBo(dirHandle);
+        const scanned = await quetThuMucCucBo(dirHandle, { lazy: true });
         state.dirHandle = dirHandle;
         state.folderName = scanned.folderName;
         state.handles.replaceAll(scanned.handleMap);
@@ -107,8 +109,17 @@ export function taoWebAdapter(initialState?: Partial<WebAdapterState>): Platform
         throw err;
       }
       const file = await handle.getFile();
+      if (file.size > GIOI_HAN_BYTE_TEP_CUC_BO) {
+        throw new Error(
+          `Tệp "${cleanPath}" lớn hơn 2 MB (${Math.round(file.size / 1024)} KB) nên tạm từ chối mở để tránh đơ trình duyệt.`
+        );
+      }
       const buffer = await file.arrayBuffer();
-      return new TextDecoder('utf-8', { fatal: false }).decode(buffer);
+      const bytes = new Uint8Array(buffer);
+      if (laNoiDungNhiPhan(bytes)) {
+        throw new Error(`Tệp "${cleanPath}" là tệp nhị phân, không thể mở dưới dạng văn bản.`);
+      }
+      return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
     },
 
     async writeFile(relativePath: string, content: string): Promise<void> {
@@ -166,7 +177,7 @@ export function taoWebAdapter(initialState?: Partial<WebAdapterState>): Platform
       existingIdsByPath?: ReadonlyMap<string, string>
     ): Promise<SyncedDirectoryResult | null> {
       if (!state.dirHandle) return null;
-      const scanned = await quetThuMucCucBo(state.dirHandle, { existingIdsByPath });
+      const scanned = await quetThuMucCucBo(state.dirHandle, { existingIdsByPath, lazy: true });
       const prevPaths = new Set(state.lastPaths);
       const nextPaths = new Set(scanned.files.map((f) => f.localPath ?? f.name));
 

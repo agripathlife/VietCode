@@ -518,6 +518,42 @@ function transformHtmlUniversal(
   return { code: result, replacedCount };
 }
 
+export const GIOI_HAN_BYTE_TU_DICH = 120_000;
+export const GIOI_HAN_DONG_TU_DICH = 3_000;
+export const GIOI_HAN_DONG_DAI_TU_DICH = 5_000;
+
+/**
+ * Kiểm tra nhanh (O(N), dừng ngay khi chạm ngưỡng) xem nội dung có quá lớn hoặc bị nén
+ * thành dòng cực dài hay không, để tự động giữ mã gốc và tránh treo luồng giao diện.
+ */
+export function nenBoQuaDichTuDong(
+  source: string
+): { skip: boolean; reason?: 'too_large' | 'too_many_lines' | 'minified_line' } {
+  if (!source) return { skip: false };
+  if (source.length > GIOI_HAN_BYTE_TU_DICH) {
+    return { skip: true, reason: 'too_large' };
+  }
+
+  let lines = 1;
+  let lineLen = 0;
+  for (let i = 0; i < source.length; i += 1) {
+    const code = source.charCodeAt(i);
+    if (code === 10) {
+      lines += 1;
+      if (lines > GIOI_HAN_DONG_TU_DICH) {
+        return { skip: true, reason: 'too_many_lines' };
+      }
+      lineLen = 0;
+    } else if (code !== 13) {
+      lineLen += 1;
+      if (lineLen > GIOI_HAN_DONG_DAI_TU_DICH) {
+        return { skip: true, reason: 'minified_line' };
+      }
+    }
+  }
+  return { skip: false };
+}
+
 /**
  * Chuyển mã nguồn gốc bất kỳ (JS, TS, HTML, Python, Rust, C, C++) sang góc nhìn Tiếng Việt có dấu.
  * Đảm bảo bảo toàn số dòng 1-1 và không đụng vào chuỗi, comment, lifetime hay header.

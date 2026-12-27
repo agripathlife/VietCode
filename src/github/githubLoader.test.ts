@@ -4,6 +4,7 @@ import {
   parseGitHubUrl,
   taiCayThuMucGitHub,
   taiNoiDungFileGitHub,
+  taoDanhSachTepGitHubLazy,
 } from './githubLoader';
 
 test('parseGitHubUrl tách đúng owner, repo và nhánh chứa dấu /', () => {
@@ -126,4 +127,23 @@ test('taiNoiDungFileGitHub dừng gọn khi AbortSignal được kích hoạt', 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('taoDanhSachTepGitHubLazy tạo metadata đầy đủ mà không cần tải nội dung trước', () => {
+  const lazyFiles = taoDanhSachTepGitHubLazy('acme', 'seek2mp4', 'main', [
+    { path: 'src/convert.py', size: 4096, lang: 'python' },
+    { path: 'arduino/ctrl.ino', size: 1024, lang: 'cpp' },
+  ]);
+  assert.equal(lazyFiles.length, 2);
+  assert.equal(lazyFiles[0].lazy, true);
+  assert.equal(lazyFiles[0].content, '');
+  assert.equal(lazyFiles[0].sizeBytes, 4096);
+  assert.equal(lazyFiles[0].folder, 'seek2mp4/src');
+  assert.deepEqual(lazyFiles[0].githubMeta, {
+    owner: 'acme',
+    repo: 'seek2mp4',
+    branch: 'main',
+    path: 'src/convert.py',
+  });
+  assert.equal(lazyFiles[1].universalLang, 'cpp');
 });

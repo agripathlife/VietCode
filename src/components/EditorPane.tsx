@@ -1,7 +1,7 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
 import type { editor as MonacoEditor } from 'monaco-editor';
-import { AlertTriangle, Check, Code, Code2, Copy } from 'lucide-react';
+import { AlertTriangle, Check, Code, Code2, Copy, Loader2, RotateCw } from 'lucide-react';
 import { kiemTraCuPhapTrucTiep } from '../editor/kiemTraCuPhap';
 import { khoiTaoMonacoNoiBo } from '../editor/monacoSetup';
 import { VIETCODE_THEME_ID, VNLANG_ID, VNLANG_PY_ID } from '../editor/vnlangConfig';
@@ -38,6 +38,10 @@ interface EditorPaneProps {
   companionCode: string;
   companionReplacedCount: number;
   hoveredLine?: number | null;
+  isLoadingFile?: boolean;
+  loadError?: string | null;
+  skipTranslateNotice?: string | null;
+  onRetryLoad?: () => void;
   onSubTabChange: (tab: EditorSubTab) => void;
   onChangeContent: (id: string, value: string) => void;
   onRunShortcut: () => void;
@@ -71,6 +75,10 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
       companionCode,
       companionReplacedCount,
       hoveredLine = null,
+      isLoadingFile = false,
+      loadError = null,
+      skipTranslateNotice = null,
+      onRetryLoad,
       onSubTabChange,
       onChangeContent,
       onRunShortcut,
@@ -160,11 +168,14 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
 
         const isUni = activeFile.origin === 'universal' && Boolean(activeFile.universalLang);
         const sourceForCheck = isUni && viewMode === 'goc' ? activeFile.content : displayValue;
-        const issues = kiemTraCuPhapTrucTiep(
-          sourceForCheck,
-          activeFile.targetLang,
-          activeFile.universalLang
-        );
+        const issues =
+          skipTranslateNotice || activeFile.lazy || isLoadingFile
+            ? []
+            : kiemTraCuPhapTrucTiep(
+                sourceForCheck,
+                activeFile.targetLang,
+                activeFile.universalLang
+              );
         const markers = issues.map((issue) => ({
           severity:
             issue.severity === 'error'
@@ -179,7 +190,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
         monacoApi.editor.setModelMarkers(model, 'vietcode-lint', markers);
       }, 250);
       return () => window.clearTimeout(timer);
-    }, [editorReady, activeFile, displayValue, viewMode]);
+    }, [editorReady, activeFile, displayValue, viewMode, skipTranslateNotice, isLoadingFile]);
 
     // Xử lý nhảy dòng khi chuyển từ tệp khác qua Tìm kiếm toàn dự án
     useEffect(() => {
@@ -485,7 +496,42 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
           }}
         >
           {activeFile ? (
+            isLoadingFile ? (
+              <div className="flex h-full flex-col items-center justify-center gap-2 bg-[#14151a] p-6 text-center text-xs text-gray-300">
+                <Loader2 className="h-5 w-5 animate-spin text-sky-400" aria-hidden="true" />
+                <p>Đang đọc nội dung tệp &ldquo;{activeFile.name}&rdquo;...</p>
+                {typeof activeFile.sizeBytes === 'number' && activeFile.sizeBytes > 0 && (
+                  <p className="text-[11px] tabular-nums text-gray-500">
+                    Kích thước: {Math.max(1, Math.round(activeFile.sizeBytes / 1024))} KB
+                  </p>
+                )}
+              </div>
+            ) : loadError ? (
+              <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#14151a] p-6 text-center text-xs text-rose-200">
+                <AlertTriangle className="h-5 w-5 text-rose-400" aria-hidden="true" />
+                <p className="max-w-md leading-relaxed">{loadError}</p>
+                {onRetryLoad && (
+                  <button
+                    type="button"
+                    onClick={onRetryLoad}
+                    className="flex items-center gap-1.5 rounded-md border border-[#323745] bg-[#1f2430] px-3 py-1.5 text-xs font-medium text-gray-100 hover:bg-[#2a3142]"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Thử đọc lại</span>
+                  </button>
+                )}
+              </div>
+            ) : (
             <>
+              {skipTranslateNotice && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 border-b border-amber-500/30 bg-amber-950/30 px-3 py-1.5 text-[11px] text-amber-200"
+                >
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+                  <span className="truncate">{skipTranslateNotice}</span>
+                </div>
+              )}
               <div
                 data-testid="monaco-editor-container"
                 className={`h-full w-full ${subTab === 'edit' ? 'block' : 'hidden'}`}
@@ -551,15 +597,17 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                     lineHeight: tinhCaoDong(fontSize),
                     minimap: { enabled: false },
                     scrollBeyondLastLine: false,
-                    wordWrap: 'on',
+                    wordWrap: skipTranslateNotice ? 'off' : 'on',
                     automaticLayout: true,
                     tabSize: activeFile.targetLang === 'python' ? 4 : 2,
                     insertSpaces: true,
                     padding: { top: 12, bottom: 12 },
                     smoothScrolling: true,
                     cursorBlinking: 'smooth',
-                    suggestOnTriggerCharacters: true,
-                    quickSuggestions: { other: true, comments: false, strings: false },
+                    suggestOnTriggerCharacters: !skipTranslateNotice,
+                    quickSuggestions: skipTranslateNotice
+                      ? false
+                      : { other: true, comments: false, strings: false },
                     fixedOverflowWidgets: true,
                     hover: { delay: 250, sticky: true, above: false },
                   }}
@@ -601,7 +649,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                       lineHeight: tinhCaoDong(fontSize),
                       minimap: { enabled: false },
                       scrollBeyondLastLine: false,
-                      wordWrap: 'on',
+                      wordWrap: skipTranslateNotice ? 'off' : 'on',
                       automaticLayout: true,
                       padding: { top: 12, bottom: 12 },
                     }}
@@ -609,6 +657,7 @@ export const EditorPane = forwardRef<EditorPaneHandle, EditorPaneProps>(
                 </div>
               )}
             </>
+            )
           ) : (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center text-sm text-gray-400">
               <p>Chưa mở tệp nào.</p>

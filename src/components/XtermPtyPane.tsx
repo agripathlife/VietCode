@@ -49,7 +49,7 @@ export const XtermPtyPane: React.FC<XtermPtyPaneProps> = ({
     const platform = getPlatformAdapter();
     if (!platform.supportsPty()) {
       setStatus('error');
-      setErrorMsg('PTY chỉ hoạt động trên VietCode Desktop (Tauri v2).');
+      setErrorMsg('PTY chỉ hoạt động trên VNCODE Desktop (Tauri v2).');
       return;
     }
 

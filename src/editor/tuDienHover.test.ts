@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  dinhDangTooltipMaGocMarkdown,
   dinhDangTooltipMarkdown,
+  tachBieuThucCham,
   tachTuKhoaTaiViTri,
   traCuuTooltipTuDien,
+  traCuuTooltipTuDienMaGoc,
 } from './tuDienHover';
 
 test('tachTuKhoaTaiViTri tách đúng thẻ HTML, pseudo CSS và từ khóa tiếng Việt có dấu', () => {
@@ -93,4 +96,150 @@ test('traCuuTooltipTuDien tự lấy đúng nghĩa, từ khóa gốc và ví d�
   const suspendInfo = traCuuTooltipTuDien({ word: 'tạm_dừng', isInsideTag: false, isAfterColon: false });
   assert.ok(suspendInfo);
   assert.equal(suspendInfo.orig, 'suspend');
+});
+
+test('traCuuTooltipTuDienMaGoc tra cứu ngược sang giải thích tiếng Việt cho 12 ngôn ngữ', () => {
+  const divInfo = traCuuTooltipTuDienMaGoc(
+    { word: 'div', isInsideTag: true, isAfterColon: false },
+    'html'
+  );
+  assert.ok(divInfo);
+  assert.equal(divInfo.orig, '<div>');
+  assert.equal(divInfo.vi, '<khối>');
+  assert.ok(divInfo.note.length > 0);
+
+  const classAttr = traCuuTooltipTuDienMaGoc(
+    { word: 'class', isInsideTag: false, isAfterColon: false },
+    'html'
+  );
+  assert.ok(classAttr);
+  assert.equal(classAttr.orig, 'class');
+
+  const cssProp = traCuuTooltipTuDienMaGoc(
+    { word: 'display', isInsideTag: false, isAfterColon: false },
+    'css'
+  );
+  assert.ok(cssProp);
+  assert.equal(cssProp.orig, 'display');
+  assert.ok(cssProp.category.includes('CSS'));
+
+  const cssPseudo = traCuuTooltipTuDienMaGoc(
+    { word: 'hover', isInsideTag: false, isAfterColon: true },
+    'css'
+  );
+  assert.ok(cssPseudo);
+  assert.equal(cssPseudo.orig, ':hover');
+
+  const cssVal = traCuuTooltipTuDienMaGoc(
+    { word: 'flex', isInsideTag: false, isAfterColon: false },
+    'css'
+  );
+  assert.ok(cssVal);
+  assert.equal(cssVal.orig, 'flex');
+
+  const jsFn = traCuuTooltipTuDienMaGoc(
+    { word: 'function', isInsideTag: false, isAfterColon: false },
+    'javascript'
+  );
+  assert.ok(jsFn);
+  assert.equal(jsFn.vi, 'hàm');
+
+  const tsConst = traCuuTooltipTuDienMaGoc(
+    { word: 'const', isInsideTag: false, isAfterColon: false },
+    'typescript'
+  );
+  assert.ok(tsConst);
+  assert.equal(tsConst.vi, 'hằng');
+
+  const dotted = tachBieuThucCham('  console.log("hi");', 11);
+  assert.equal(dotted, 'console.log');
+  const jsLog = traCuuTooltipTuDienMaGoc(
+    { word: 'log', isInsideTag: false, isAfterColon: false, dottedWord: dotted },
+    'javascript'
+  );
+  assert.ok(jsLog);
+  assert.equal(jsLog.orig, 'console.log');
+  assert.equal(jsLog.vi, 'in_ra');
+
+  const pyDef = traCuuTooltipTuDienMaGoc(
+    { word: 'def', isInsideTag: false, isAfterColon: false },
+    'python'
+  );
+  assert.ok(pyDef);
+  assert.equal(pyDef.vi, 'hàm');
+
+  const rustFn = traCuuTooltipTuDienMaGoc(
+    { word: 'fn', isInsideTag: false, isAfterColon: false },
+    'rust'
+  );
+  assert.ok(rustFn);
+  assert.equal(rustFn.vi, 'hàm');
+
+  const cppPtr = traCuuTooltipTuDienMaGoc(
+    { word: 'unique_ptr', isInsideTag: false, isAfterColon: false },
+    'cpp'
+  );
+  assert.ok(cppPtr);
+  assert.equal(cppPtr.vi, 'con_trỏ_độc_nhất');
+
+  const cppFallbackC = traCuuTooltipTuDienMaGoc(
+    { word: 'int', isInsideTag: false, isAfterColon: false },
+    'cpp'
+  );
+  assert.ok(cppFallbackC);
+  assert.equal(cppFallbackC.orig, 'int');
+
+  const sqlUpper = traCuuTooltipTuDienMaGoc(
+    { word: 'SELECT', isInsideTag: false, isAfterColon: false },
+    'sql'
+  );
+  const sqlLower = traCuuTooltipTuDienMaGoc(
+    { word: 'select', isInsideTag: false, isAfterColon: false },
+    'sql'
+  );
+  assert.ok(sqlUpper);
+  assert.ok(sqlLower);
+  assert.equal(sqlUpper.vi, sqlLower.vi);
+
+  const goDefer = traCuuTooltipTuDienMaGoc(
+    { word: 'defer', isInsideTag: false, isAfterColon: false },
+    'go'
+  );
+  assert.ok(goDefer);
+  assert.equal(goDefer.vi, 'trì_hoãn');
+
+  const shGrep = traCuuTooltipTuDienMaGoc(
+    { word: 'grep', isInsideTag: false, isAfterColon: false },
+    'shell'
+  );
+  assert.ok(shGrep);
+  assert.equal(shGrep.vi, 'lọc_mẫu');
+
+  const ktExpect = traCuuTooltipTuDienMaGoc(
+    { word: 'expect', isInsideTag: false, isAfterColon: false },
+    'kotlin'
+  );
+  assert.ok(ktExpect);
+  assert.equal(ktExpect.vi, 'kỳ_vọng');
+
+  const ktSuspend = traCuuTooltipTuDienMaGoc(
+    { word: 'suspend', isInsideTag: false, isAfterColon: false },
+    'kotlin'
+  );
+  assert.ok(ktSuspend);
+  assert.equal(ktSuspend.vi, 'tạm_dừng');
+
+  // Biến tùy ý không có trong từ điển phải trả về null
+  assert.equal(
+    traCuuTooltipTuDienMaGoc(
+      { word: 'tenBienRiengCuaNguoiDung', isInsideTag: false, isAfterColon: false },
+      'javascript'
+    ),
+    null
+  );
+
+  // Định dạng Markdown hiển thị mã gốc trước → nghĩa tiếng Việt
+  const md = dinhDangTooltipMaGocMarkdown(divInfo);
+  assert.ok(md.startsWith('**`<div>`** → `<khối>`'));
+  assert.ok(md.includes('Ví dụ:'));
 });

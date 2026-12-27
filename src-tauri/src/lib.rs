@@ -66,6 +66,8 @@ impl Default for AppState {
 struct FsScanEntry {
     relative_path: String,
     content: String,
+    lazy: bool,
+    size_bytes: u64,
     last_modified: u64,
 }
 
@@ -182,7 +184,7 @@ fn kiem_tra_root_duoc_phep(state: &AppState, raw_root: &str) -> Result<PathBuf, 
         .map_err(|_| "Không thể truy cập trạng thái phân quyền thư mục.".to_string())?;
     if !allowed.iter().any(|root| canon.starts_with(root)) {
         return Err(
-            "Thư mục này chưa được mở qua hộp thoại chọn thư mục của VietCode.".to_string(),
+            "Thư mục này chưa được mở qua hộp thoại chọn thư mục của VNCODE.".to_string(),
         );
     }
     Ok(canon)
@@ -364,6 +366,7 @@ fn quet_de_quy(
     dir: &Path,
     prefix: &str,
     gitignore_rules: &[QuyTacGitignore],
+    lazy: bool,
     result: &mut FsScanResult,
 ) {
     let read_dir = match fs::read_dir(dir) {
@@ -412,7 +415,7 @@ fn quet_de_quy(
                 result.skipped_dirs += 1;
                 continue;
             }
-            quet_de_quy(&entry.path(), &rel_path, gitignore_rules, result);
+            quet_de_quy(&entry.path(), &rel_path, gitignore_rules, lazy, result);
             if result.truncated {
                 return;
             }
@@ -447,8 +450,27 @@ fn quet_de_quy(
             }
         };
 
-        if meta.len() > GIOI_HAN_BYTE_TEP {
+        let size_bytes = meta.len();
+        if size_bytes > GIOI_HAN_BYTE_TEP {
             result.skipped_too_large += 1;
+            continue;
+        }
+
+        let last_modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+
+        if lazy {
+            result.entries.push(FsScanEntry {
+                relative_path: rel_path,
+                content: String::new(),
+                lazy: true,
+                size_bytes,
+                last_modified,
+            });
             continue;
         }
 
@@ -467,16 +489,11 @@ fn quet_de_quy(
             continue;
         }
 
-        let last_modified = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
-
         result.entries.push(FsScanEntry {
             relative_path: rel_path,
             content: String::from_utf8_lossy(&bytes).to_string(),
+            lazy: false,
+            size_bytes,
             last_modified,
         });
     }
@@ -516,6 +533,7 @@ async fn fs_open_directory(
 fn fs_scan_directory(
     state: State<'_, AppState>,
     root_path: String,
+    lazy: Option<bool>,
 ) -> Result<FsScanResult, String> {
     let root_canon = kiem_tra_root_duoc_phep(&state, &root_path)?;
     let mut result = FsScanResult {
@@ -538,7 +556,13 @@ fn fs_scan_directory(
         _ => Vec::new(),
     };
 
-    quet_de_quy(&root_canon, "", &gitignore_rules, &mut result);
+    quet_de_quy(
+        &root_canon,
+        "",
+        &gitignore_rules,
+        lazy.unwrap_or(false),
+        &mut result,
+    );
 
     if result.truncated {
         result.warnings.push(format!(
@@ -918,7 +942,7 @@ pub fn run() {
             pty_close,
         ])
         .build(tauri::generate_context!())
-        .expect("Không thể khởi tạo ứng dụng VietCode Desktop");
+        .expect("Không thể khởi tạo ứng dụng VNCODE Desktop");
 
     app.run(|app_handle, event| {
         if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {

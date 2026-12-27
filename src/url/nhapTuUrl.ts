@@ -174,7 +174,7 @@ export async function kiemTraCauNoiLocal(
           : 'Cầu nối local đang chạy (sẵn sàng tải web chặn CORS).',
       };
     }
-    return { ok: false, message: 'Phản hồi từ cổng này không đúng định dạng VietCode Local Bridge.' };
+    return { ok: false, message: 'Phản hồi từ cổng này không đúng định dạng VNCODE Local Bridge.' };
   } catch {
     return {
       ok: false,
@@ -331,7 +331,7 @@ function xoaTheDivTheoIdCanBang(
 
 /**
  * Loại bỏ các overlay HMR/dev server (Vite, React Refresh, Webpack, Next.js dev, BrowserSync)
- * và thẻ `<meta http-equiv="Content-Security-Policy">` để Live Preview của VietCode chạy sạch sẽ.
+ * và thẻ `<meta http-equiv="Content-Security-Policy">` để Live Preview của VNCODE chạy sạch sẽ.
  */
 export function lamSachOverlayHmrVaCsp(rawHtml: string): {
   html: string;
@@ -936,7 +936,7 @@ export async function taoDuAnTuHtml(
     if (parsed.taiNguyenAnhGoc.length > 0) {
       notes.push(`Ảnh nhị phân giữ URL tuyệt đối: ${parsed.taiNguyenAnhGoc.length} ảnh`);
     }
-    const commentNote = `<!--\n[VietCode Nhập URL]\n${notes.join('\n')}\n-->\n`;
+    const commentNote = `<!--\n[VNCODE Nhập URL]\n${notes.join('\n')}\n-->\n`;
     if (finalHtml.trimStart().toLowerCase().startsWith('<!doctype')) {
       finalHtml = finalHtml.replace(/<!doctype[^>]*>/i, (m) => `${m}\n${commentNote.trimEnd()}`);
     } else {

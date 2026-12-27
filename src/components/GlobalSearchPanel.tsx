@@ -84,10 +84,15 @@ export const GlobalSearchPanel: React.FC<GlobalSearchPanelProps> = ({
         </div>
 
         {query.trim() && (
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-gray-400 tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-gray-400 tabular-nums">
             <span>
               {searchResult.totalMatches} kết quả trong {searchResult.groups.length} tệp
             </span>
+            {searchResult.skippedLazyCount > 0 && (
+              <span className="text-sky-300/90">
+                Bỏ qua {searchResult.skippedLazyCount} tệp chưa tải
+              </span>
+            )}
             {searchResult.truncated && <span className="text-amber-300">Đã giới hạn 250</span>}
           </div>
         )}

@@ -178,7 +178,7 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({
               className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-gray-200 transition-colors hover:bg-[#262a35]"
             >
               <Download className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
-              <span>Cài đặt VietCode PWA về máy</span>
+              <span>Cài đặt VNCODE về máy</span>
             </button>
           )}
 
@@ -235,7 +235,7 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({
           >
             <div className="flex items-center justify-between">
               <h3 id="ios-install-title" className="text-base font-semibold text-gray-100">
-                Cài VietCode trên iPhone / iPad
+                Cài VNCODE trên iPhone / iPad
               </h3>
               <button
                 type="button"
@@ -249,7 +249,7 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({
             <ol className="mt-3 space-y-2 text-sm leading-relaxed text-gray-300">
               <li>1. Nhấn nút <strong>Chia sẻ</strong> trên thanh công cụ Safari.</li>
               <li>2. Cuộn xuống chọn <strong>Thêm vào Màn hình chính</strong>.</li>
-              <li>3. Xác nhận <strong>Thêm</strong> để mở VietCode như app gốc và dùng offline.</li>
+              <li>3. Xác nhận <strong>Thêm</strong> để mở VNCODE như app gốc và dùng offline.</li>
             </ol>
             <button
               type="button"

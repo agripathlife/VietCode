@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cầu nối localhost cho VietCode PWA (0 dependency, chỉ dùng Node.js built-in).
+ * Cầu nối localhost cho VNCODE (0 dependency, chỉ dùng Node.js built-in).
  * Chạy cục bộ tại http://127.0.0.1:4321 để tải trang web bị chặn CORS trực tiếp
  * trên máy của bạn mà không phải gửi URL qua bất kỳ proxy bên ngoài nào.
  *
@@ -148,7 +148,7 @@ function ghiHeaderCors(res, allowOrigin, isPrivateNetworkRequest) {
   res.setHeader('Access-Control-Allow-Origin', allowOrigin);
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type');
-  res.setHeader('Access-Control-Expose-Headers', 'Content-Type, Content-Length, X-VietCode-Final-Url');
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Type, Content-Length, X-VNCODE-Final-Url');
   res.setHeader('Access-Control-Max-Age', '86400');
   if (isPrivateNetworkRequest) {
     // Cho phép Chrome/Edge gọi từ trang HTTPS (GitHub Pages) về 127.0.0.1
@@ -218,7 +218,7 @@ async function taiUrlAnToan(startUrl, method, allowLocal) {
         redirect: 'manual',
         signal: controller.signal,
         headers: {
-          'User-Agent': 'VietCode-Local-Bridge/1.0',
+          'User-Agent': 'VNCODE-Local-Bridge/1.0',
           Accept:
             'text/html,application/xhtml+xml,text/css,text/javascript,application/javascript,image/svg+xml,application/json,text/plain;q=0.9,*/*;q=0.1',
         },
@@ -297,7 +297,7 @@ export function taoCauNoiServer(config = {}) {
         200,
         {
           ok: true,
-          service: 'VietCode Local Bridge',
+          service: 'VNCODE Local Bridge',
           allowLocal,
           maxBytes: GIOI_HAN_BYTE,
           usage: '/?url=https%3A%2F%2Fexample.com',
@@ -348,7 +348,7 @@ export function taoCauNoiServer(config = {}) {
 
       ghiHeaderCors(res, allowOrigin, isPna);
       res.setHeader('Content-Type', contentType);
-      res.setHeader('X-VietCode-Final-Url', result.finalUrl);
+      res.setHeader('X-VNCODE-Final-Url', result.finalUrl);
 
       if (req.method === 'HEAD') {
         res.statusCode = 200;
@@ -415,7 +415,7 @@ if (isDirectRun) {
 
   server.listen(cfg.port, HOST_MAC_DINH, () => {
     console.log('');
-    console.log('VietCode Local Bridge đã sẵn sàng!');
+    console.log('VNCODE Local Bridge đã sẵn sàng!');
     console.log(`- Địa chỉ cầu nối : http://${HOST_MAC_DINH}:${cfg.port}/?url={url}`);
     console.log(`- Kiểm tra nhanh  : http://${HOST_MAC_DINH}:${cfg.port}/health`);
     console.log(`- Tải dev localhost: ${cfg.allowLocal ? 'ĐÃ BẬT (--allow-local)' : 'Đang tắt (mặc định an toàn)'}`);

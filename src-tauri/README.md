@@ -1,6 +1,6 @@
-# VietCode Desktop (`src-tauri/`)
+# VNCODE Desktop (`src-tauri/`)
 
-Lớp đóng gói Tauri v2 cô lập cho VietCode, giúp chạy **Terminal cục bộ thật (PTY)** và mở/lưu thư mục trực tiếp trên máy tính mà **không** làm ảnh hưởng bản web tĩnh / PWA / GitHub Pages (`npm run build`).
+Lớp đóng gói Tauri v2 cô lập cho VNCODE, giúp chạy **Terminal cục bộ thật (PTY)** và mở/lưu thư mục trực tiếp trên máy tính mà **không** làm ảnh hưởng bản web tĩnh / PWA / GitHub Pages (`npm run build`).
 
 ## Thành phần chính
 

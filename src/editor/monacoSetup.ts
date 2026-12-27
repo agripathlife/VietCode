@@ -5,7 +5,7 @@ import cssWorker from 'monaco-editor/language/css/css.worker.js?worker';
 import htmlWorker from 'monaco-editor/language/html/html.worker.js?worker';
 import jsonWorker from 'monaco-editor/language/json/json.worker.js?worker';
 import tsWorker from 'monaco-editor/language/typescript/ts.worker.js?worker';
-import { dangKyNgonNguVietCode } from './vnlangConfig';
+import { dangKyNgonNguVNCODE } from './vnlangConfig';
 
 let daKhoiTao = false;
 
@@ -15,7 +15,7 @@ function taoWorkerAnToan(WorkerCtor: new () => Worker, label: string): Worker {
   // ngăn Monaco đưa thẳng [object Event] vào unexpectedErrorHandler làm crash ứng dụng.
   worker.addEventListener('error', (ev) => {
     const detail = ev instanceof ErrorEvent ? ev.message : `Không tải được worker (${label})`;
-    console.warn(`[VietCode Monaco] ${detail}`);
+    console.warn(`[VNCODE Monaco] ${detail}`);
     ev.preventDefault();
     ev.stopImmediatePropagation();
   });
@@ -50,5 +50,5 @@ export function khoiTaoMonacoNoiBo(): void {
 
   (globalThis as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = env;
   loader.config({ monaco });
-  dangKyNgonNguVietCode(monaco);
+  dangKyNgonNguVNCODE(monaco);
 }

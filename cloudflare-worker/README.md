@@ -1,6 +1,6 @@
-# Cloudflare Worker CORS Relay cho VietCode PWA
+# Cloudflare Worker CORS Relay cho VNCODE
 
-Đây là relay mini **1 tệp duy nhất** (`worker.js`), không cần cài thêm thư viện npm, giúp tính năng **Nhập URL** của VietCode PWA hoạt động **1 chạm** với cả những trang web bị trình duyệt chặn CORS.
+Đây là relay mini **1 tệp duy nhất** (`worker.js`), không cần cài thêm thư viện npm, giúp tính năng **Nhập URL** của VNCODE hoạt động **1 chạm** với cả những trang web bị trình duyệt chặn CORS.
 
 ## Tính năng an toàn có sẵn
 
@@ -14,10 +14,10 @@
 
 ### Cách 1: Dán trực tiếp trên Cloudflare Dashboard (không cần CLI)
 1. Đăng nhập [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages** → **Create** → **Create Worker**.
-2. Đặt tên (vd: `vietcode-cors-relay`) → bấm **Deploy**.
+2. Đặt tên (vd: `vncode-cors-relay`) → bấm **Deploy**.
 3. Bấm **Edit code**, xóa code mẫu và dán toàn bộ nội dung `cloudflare-worker/worker.js` → bấm **Deploy**.
 4. Vào **Settings → Variables and Secrets**, thêm biến `ALLOWED_ORIGINS` (vd: `https://ten-github-cua-ban.github.io,http://localhost:3000`) để chỉ cho phép app của bạn gọi vào.
-5. Sao chép URL Worker nhận được (vd: `https://vietcode-cors-relay.ten-tai-khoan.workers.dev`).
+5. Sao chép URL Worker nhận được (vd: `https://vncode-cors-relay.ten-tai-khoan.workers.dev`).
 
 ### Cách 2: Dùng Wrangler CLI
 ```bash
@@ -31,15 +31,15 @@ npx wrangler deploy
 Mẫu URL cần gắn là:
 
 ```text
-https://vietcode-cors-relay.<ten-tai-khoan>.workers.dev/?url={url}
+https://vncode-cors-relay.<ten-tai-khoan>.workers.dev/?url={url}
 ```
 
 - **Chạy local:** Tạo file `.env.local` ở thư mục gốc dự án và thêm dòng:
   ```env
-  VITE_CORS_PROXY_URL="https://vietcode-cors-relay.<ten-tai-khoan>.workers.dev/?url={url}"
+  VITE_CORS_PROXY_URL="https://vncode-cors-relay.<ten-tai-khoan>.workers.dev/?url={url}"
   ```
 - **Deploy GitHub Pages:** Vào repo GitHub → **Settings → Secrets and variables → Actions → Variables → New repository variable**:
   - Name: `VITE_CORS_PROXY_URL`
-  - Value: `https://vietcode-cors-relay.<ten-tai-khoan>.workers.dev/?url={url}`
+  - Value: `https://vncode-cors-relay.<ten-tai-khoan>.workers.dev/?url={url}`
   - Sau đó push lại (hoặc chạy lại workflow GitHub Pages). File `.github/workflows/deploy-pages.yml` đã được nối sẵn biến này.
 - **Dùng nhanh không cần build lại:** Trong hộp thoại **Nhập URL → Cấu hình CORS Proxy**, dán thẳng URL Worker đó vào (app tự lưu trên `localStorage`).

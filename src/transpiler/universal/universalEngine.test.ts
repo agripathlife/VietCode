@@ -4,6 +4,7 @@ import {
   DANH_SACH_PROFILE,
   chuyenSangTiengViet,
   chuyenVeMaGoc,
+  nenBoQuaDichTuDong,
   nhanDienNgonNguTuTenFile,
 } from './universalEngine';
 import { taoMauDaNgonNgu } from '../../data/mauDaNgonNgu';
@@ -333,5 +334,18 @@ test('Toàn bộ 8 tệp mẫu ngoại tuyến (Rust/C/C++/TS/SQL/Go/Shell/Kotli
   }
 });
 
-
-
+test('nenBoQuaDichTuDong nhận diện đúng tệp quá lớn, quá nhiều dòng và mã nén 1 dòng dài', () => {
+  assert.deepEqual(nenBoQuaDichTuDong('const a = 1;\nconsole.log(a);'), { skip: false });
+  assert.deepEqual(nenBoQuaDichTuDong('a'.repeat(120_005)), {
+    skip: true,
+    reason: 'too_large',
+  });
+  assert.deepEqual(nenBoQuaDichTuDong('x\n'.repeat(3_005)), {
+    skip: true,
+    reason: 'too_many_lines',
+  });
+  assert.deepEqual(nenBoQuaDichTuDong(`const m="${'x'.repeat(5_100)}";`), {
+    skip: true,
+    reason: 'minified_line',
+  });
+});

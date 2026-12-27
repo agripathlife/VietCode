@@ -269,20 +269,6 @@ function kiemTraNgoacVaChuoi(code: string, isPython: boolean): LoiCuPhap[] {
   return issues;
 }
 
-function timDongCot(code: string, offset: number): { line: number; col: number } {
-  let line = 1;
-  let col = 1;
-  for (let i = 0; i < offset; i += 1) {
-    if (code[i] === '\n') {
-      line += 1;
-      col = 1;
-    } else if (code[i] !== '\r') {
-      col += 1;
-    }
-  }
-  return { line, col };
-}
-
 function kiemTraTheHtml(code: string): LoiCuPhap[] {
   const issues: LoiCuPhap[] = [];
   const stack: Array<{ name: string; line: number; col: number }> = [];
@@ -290,6 +276,22 @@ function kiemTraTheHtml(code: string): LoiCuPhap[] {
 
   let insideRawTag: string | null = null;
   let match: RegExpExecArray | null;
+  let lastOffset = 0;
+  let curLine = 1;
+  let curCol = 1;
+
+  const advanceTo = (targetOffset: number): { line: number; col: number } => {
+    for (let i = lastOffset; i < targetOffset; i += 1) {
+      if (code[i] === '\n') {
+        curLine += 1;
+        curCol = 1;
+      } else if (code[i] !== '\r') {
+        curCol += 1;
+      }
+    }
+    lastOffset = targetOffset;
+    return { line: curLine, col: curCol };
+  };
 
   while ((match = tagRegex.exec(code)) !== null) {
     const raw = match[0];
@@ -307,7 +309,7 @@ function kiemTraTheHtml(code: string): LoiCuPhap[] {
       continue;
     }
 
-    const pos = timDongCot(code, match.index);
+    const pos = advanceTo(match.index);
 
     if (isClosing) {
       const top = stack[stack.length - 1];

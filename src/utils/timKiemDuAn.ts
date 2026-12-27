@@ -126,10 +126,15 @@ export function timKiemTrongDuAn(
   files: ProjectFile[],
   query: string,
   options: TuyChonTimKiem = {}
-): { groups: NhomKetQuaTimKiem[]; totalMatches: number; truncated: boolean } {
+): {
+  groups: NhomKetQuaTimKiem[];
+  totalMatches: number;
+  truncated: boolean;
+  skippedLazyCount: number;
+} {
   const needleRaw = query.trim();
   if (!needleRaw) {
-    return { groups: [], totalMatches: 0, truncated: false };
+    return { groups: [], totalMatches: 0, truncated: false, skippedLazyCount: 0 };
   }
 
   const caseSensitive = Boolean(options.caseSensitive);
@@ -140,8 +145,13 @@ export function timKiemTrongDuAn(
   const groups: NhomKetQuaTimKiem[] = [];
   let totalMatches = 0;
   let truncated = false;
+  let skippedLazyCount = 0;
 
   for (const file of files) {
+    if (file.lazy) {
+      skippedLazyCount += 1;
+      continue;
+    }
     if (totalMatches >= maxTotal) {
       truncated = true;
       break;
@@ -189,5 +199,5 @@ export function timKiemTrongDuAn(
     }
   }
 
-  return { groups, totalMatches, truncated };
+  return { groups, totalMatches, truncated, skippedLazyCount };
 }

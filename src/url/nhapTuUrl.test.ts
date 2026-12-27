@@ -109,7 +109,7 @@ test('taoDuAnTuHtml chế độ Dán HTML giữ nguyên liên kết gốc và t�
   assert.equal(result.files[0].origin, 'universal');
   assert.equal(result.files[0].universalLang, 'html');
   assert.ok(result.files[0].content.includes('href="https://demo.vn/app.css"'));
-  assert.ok(result.files[0].content.includes('[VietCode Nhập URL]'));
+  assert.ok(result.files[0].content.includes('[VNCODE Nhập URL]'));
 });
 
 test('laTaiNguyenHmr nhận diện đúng tài nguyên Vite/Webpack/React Refresh và bỏ qua mã thường', () => {

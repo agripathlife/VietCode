@@ -1,6 +1,6 @@
 /**
- * VietCode CORS Relay (Cloudflare Worker mini, 0 dependency)
- * Dùng riêng cho tính năng Nhập URL 1 chạm của VietCode PWA trên static hosting/GitHub Pages.
+ * VNCODE CORS Relay (Cloudflare Worker mini, 0 dependency)
+ * Dùng riêng cho tính năng Nhập URL 1 chạm của VNCODE trên static hosting/GitHub Pages.
  *
  * Bảo vệ an toàn:
  * - Chỉ cho phép GET / OPTIONS
@@ -121,7 +121,7 @@ function taoHeaderCors(allowOrigin) {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
     'Access-Control-Allow-Headers': 'Accept, Content-Type',
-    'Access-Control-Expose-Headers': 'Content-Type, Content-Length, X-VietCode-Final-Url',
+    'Access-Control-Expose-Headers': 'Content-Type, Content-Length, X-VNCODE-Final-Url',
     'Access-Control-Max-Age': '86400',
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
@@ -202,7 +202,7 @@ async function taiUrlAnToan(startUrl, method, timeoutMs) {
         redirect: 'manual',
         signal: controller.signal,
         headers: {
-          'User-Agent': 'VietCode-PWA-Relay/1.0',
+          'User-Agent': 'VNCODE-PWA-Relay/1.0',
           Accept: 'text/html,application/xhtml+xml,text/css,text/javascript,application/javascript,image/svg+xml,application/json,text/plain;q=0.9,*/*;q=0.1',
         },
       });
@@ -256,7 +256,7 @@ export default {
       return phanHoiJson(
         {
           ok: true,
-          service: 'VietCode CORS Relay',
+          service: 'VNCODE CORS Relay',
           usage: '/?url=https%3A%2F%2Fexample.com',
           maxBytes: GIOI_HAN_BYTE,
         },
@@ -296,7 +296,7 @@ export default {
 
       const outHeaders = taoHeaderCors(allowOrigin);
       outHeaders.set('Content-Type', contentType);
-      outHeaders.set('X-VietCode-Final-Url', result.finalUrl);
+      outHeaders.set('X-VNCODE-Final-Url', result.finalUrl);
 
       if (request.method === 'HEAD') {
         return new Response(null, { status: 200, headers: outHeaders });

@@ -47,12 +47,19 @@ function chuyenKetQuaQuetSangProjectFiles(
     .map((entry) => {
       const cleanPath = chuanHoaDuongDanTep(entry.relativePath);
       if (!cleanPath) return null;
-      return taoProjectFileTuTepCucBo(
+      const file = taoProjectFileTuTepCucBo(
         cleanPath,
-        entry.content,
+        entry.content ?? '',
         entry.lastModified ?? Date.now(),
         existingIdsByPath?.get(cleanPath)
       );
+      if (entry.lazy) {
+        file.lazy = true;
+      }
+      if (typeof entry.sizeBytes === 'number') {
+        file.sizeBytes = entry.sizeBytes;
+      }
+      return file;
     })
     .filter((file): file is ProjectFile => file !== null)
     .sort((a, b) => (a.localPath ?? a.name).localeCompare(b.localPath ?? b.name, 'vi'));
@@ -120,6 +127,7 @@ export function taoTauriAdapter(deps: TauriAdapterDeps = {}): PlatformAdapter {
 
       const scan = await invoke<TauriFsScanResult>('fs_scan_directory', {
         rootPath: picked,
+        lazy: true,
       });
       const files = chuyenKetQuaQuetSangProjectFiles(scan);
       const resolvedName = scan.folderName || layTenThuMucTuDuongDan(scan.rootPath);
@@ -215,6 +223,7 @@ export function taoTauriAdapter(deps: TauriAdapterDeps = {}): PlatformAdapter {
       const invoke = await getInvoke();
       const scan = await invoke<TauriFsScanResult>('fs_scan_directory', {
         rootPath,
+        lazy: true,
       });
       const files = chuyenKetQuaQuetSangProjectFiles(scan, existingIdsByPath);
       const resolvedName = scan.folderName || layTenThuMucTuDuongDan(scan.rootPath);

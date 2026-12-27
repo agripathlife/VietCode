@@ -301,7 +301,7 @@ exit 0
       origin: 'universal',
       updatedAt: now - 700,
       content: `// Ví dụ Kotlin Multiplatform (commonMain) — rê chuột vào từ khóa để xem chú thích!
-package vn.vietcode.kmp
+package vn.vncode.kmp
 
 expect fun tenNenTang(): String
 

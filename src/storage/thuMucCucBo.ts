@@ -314,6 +314,8 @@ export function tinhTapTepChuaLuu(
 ): Set<string> {
   const dirty = new Set<string>();
   for (const file of files) {
+    // Tệp lazy chưa tải nội dung từ đĩa nên tuyệt đối không được coi là chưa lưu
+    if (file.lazy) continue;
     if (!file.localPath && !diskSignatures.has(file.id)) continue;
     const diskSig = diskSignatures.get(file.id);
     if (diskSig === undefined || diskSig !== bamNoiDungCucBo(file.content)) {
@@ -565,12 +567,15 @@ export async function quetThuMucCucBo(
     maxFiles?: number;
     existingIdsByPath?: ReadonlyMap<string, string>;
     respectGitignore?: boolean;
+    /** true: chỉ lập chỉ mục đường dẫn + kích thước + handle, chỉ đọc nội dung khi mở tệp */
+    lazy?: boolean;
   } = {}
 ): Promise<KetQuaQuetThuMuc> {
   const maxBytes = options.maxBytes ?? GIOI_HAN_BYTE_TEP_CUC_BO;
   const maxFiles = options.maxFiles ?? GIOI_HAN_SO_TEP_CUC_BO;
   const existingIdsByPath = options.existingIdsByPath;
   const respectGitignore = options.respectGitignore ?? true;
+  const lazy = options.lazy ?? false;
 
   const files: ProjectFile[] = [];
   const handleMap = new Map<string, TepCucBoFileHandle>();
@@ -647,6 +652,21 @@ export async function quetThuMucCucBo(
           continue;
         }
 
+        const existingId = existingIdsByPath?.get(relPath);
+        if (lazy) {
+          const projectFile = taoProjectFileTuTepCucBo(
+            relPath,
+            '',
+            blob.lastModified ?? Date.now(),
+            existingId
+          );
+          projectFile.lazy = true;
+          projectFile.sizeBytes = blob.size;
+          files.push(projectFile);
+          handleMap.set(relPath, entry);
+          continue;
+        }
+
         const buffer = await blob.arrayBuffer();
         const bytes = new Uint8Array(buffer);
         if (laNoiDungNhiPhan(bytes)) {
@@ -655,13 +675,13 @@ export async function quetThuMucCucBo(
         }
 
         const content = decoder.decode(bytes);
-        const existingId = existingIdsByPath?.get(relPath);
         const projectFile = taoProjectFileTuTepCucBo(
           relPath,
           content,
           blob.lastModified ?? Date.now(),
           existingId
         );
+        projectFile.sizeBytes = blob.size;
         files.push(projectFile);
         handleMap.set(relPath, entry);
       } catch (err) {

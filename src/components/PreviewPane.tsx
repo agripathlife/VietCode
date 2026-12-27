@@ -298,7 +298,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
           <iframe
             ref={iframeRef}
             key={iframeKey}
-            title="Live Preview VietCode"
+            title="Live Preview VNCODE"
             sandbox="allow-scripts"
             srcDoc={srcDoc}
             data-testid="preview-iframe"

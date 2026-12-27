@@ -319,7 +319,7 @@ export function emitPythonFromAst(
     }
   };
 
-  const lines: string[] = ['# Tự động chuyển từ Tiếng Việt → Python 3 (VietCode PWA)', ''];
+  const lines: string[] = ['# Tự động chuyển từ Tiếng Việt → Python 3 (VNCODE)', ''];
   for (const s of stmts) {
     lines.push(...emitStmt(s, ''));
   }
@@ -498,7 +498,7 @@ export function emitJavaScriptFromAst(
     }
   };
 
-  const lines: string[] = ['// Tự động chuyển từ Tiếng Việt → JavaScript (VietCode PWA)', ''];
+  const lines: string[] = ['// Tự động chuyển từ Tiếng Việt → JavaScript (VNCODE)', ''];
   for (const s of stmts) lines.push(...emitStmt(s, ''));
   return { code: lines.join('\n') + '\n', replacedCount: replaced, normalizedCount: names.getCount(), warnings: [...initialWarnings] };
 }
@@ -776,7 +776,7 @@ export function emitRustFromAst(
   const topLevel = stmts.filter((s) => s.kind !== 'fn' && s.kind !== 'class');
 
   const out: string[] = [
-    '// Tự động chuyển từ Tiếng Việt → Rust (VietCode PWA)',
+    '// Tự động chuyển từ Tiếng Việt → Rust (VNCODE)',
     '// Lưu ý: kiểm tra kiểu dữ liệu khi chạy bằng `rustc` với dự án phức tạp.',
     '',
   ];
@@ -1009,7 +1009,7 @@ export function emitCppFromAst(
   const topLevel = stmts.filter((s) => s.kind !== 'fn' && s.kind !== 'class');
 
   const out: string[] = [
-    '// Tự động chuyển từ Tiếng Việt → C++17 (VietCode PWA)',
+    '// Tự động chuyển từ Tiếng Việt → C++17 (VNCODE)',
     '#include <iostream>',
     '#include <sstream>',
     '#include <stdexcept>',
@@ -1248,7 +1248,7 @@ export function emitCFromAst(
   const topLevel = stmts.filter((s) => s.kind !== 'fn' && s.kind !== 'class');
 
   const out: string[] = [
-    '// Tự động chuyển từ Tiếng Việt → C99 (VietCode PWA)',
+    '// Tự động chuyển từ Tiếng Việt → C99 (VNCODE)',
     '#include <stdio.h>',
     '#include <stdbool.h>',
     '',

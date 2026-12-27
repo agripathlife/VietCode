@@ -12,7 +12,7 @@ export const PWAUpdatePrompt: React.FC = () => {
     updateServiceWorker,
   } = useRegisterSW({
     onRegisterError(err) {
-      console.warn('[VietCode PWA] Không đăng ký được Service Worker:', err);
+      console.warn('[VNCODE] Không đăng ký được Service Worker:', err);
     },
   });
 
@@ -29,7 +29,7 @@ export const PWAUpdatePrompt: React.FC = () => {
     >
       <RefreshCw className="h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
       <span className="flex-1 leading-snug">
-        Đã có phiên bản VietCode mới. Tải lại để áp dụng?
+        Đã có phiên bản VNCODE mới. Tải lại để áp dụng?
       </span>
       <button
         type="button"

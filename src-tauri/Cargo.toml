@@ -1,11 +1,11 @@
 [package]
-name = "vietcode-desktop"
+name = "vncode-desktop"
 version = "0.1.0"
-description = "VietCode Desktop (Tauri v2) — không gian lập trình tiếng Việt tích hợp PTY cục bộ thật"
+description = "VNCODE Desktop (Tauri v2) — không gian lập trình tiếng Việt tích hợp PTY cục bộ thật"
 edition = "2021"
 
 [lib]
-name = "vietcode_desktop_lib"
+name = "vncode_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

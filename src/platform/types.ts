@@ -44,7 +44,7 @@ export interface CurrentDirectoryInfo {
 }
 
 /**
- * Interface lớp trừu tượng nền tảng giúp VietCode chạy cùng một mã nguồn UI
+ * Interface lớp trừu tượng nền tảng giúp VNCODE chạy cùng một mã nguồn UI
  * trên cả Web/PWA tĩnh (GitHub Pages) và ứng dụng desktop Tauri v2 (PTY thật).
  */
 export interface PlatformAdapter {
@@ -76,7 +76,9 @@ export type TauriListenFn = <T>(
 
 export interface TauriFsScanEntry {
   relativePath: string;
-  content: string;
+  content?: string;
+  lazy?: boolean;
+  sizeBytes?: number;
   lastModified?: number;
 }
 

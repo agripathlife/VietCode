@@ -3,9 +3,13 @@ import { WEB_VI_DICT } from '../transpiler/htmlCssTranspiler';
 import { layDanhSachTuDien } from '../transpiler/transpiler';
 import { DANH_SACH_PROFILE } from '../transpiler/universal/universalEngine';
 import {
+  DANH_SACH_NGON_NGU_MA_GOC,
+  dinhDangTooltipMaGocMarkdown,
   dinhDangTooltipMarkdown,
+  tachBieuThucCham,
   tachTuKhoaTaiViTri,
   traCuuTooltipTuDien,
+  traCuuTooltipTuDienMaGoc,
 } from './tuDienHover';
 
 export const VNLANG_ID = 'vnlang';
@@ -114,7 +118,7 @@ const BUILTIN_WORDS = new Set([
  * Đăng ký ngôn ngữ tùy chỉnh vnlang (Monarch Tokenizer + cấu hình ngoặc/comment + gợi ý code tiếng Việt)
  * và bảng màu tối tinh chỉnh theo tinh thần VS Code Dark Modern.
  */
-export function dangKyNgonNguVietCode(monaco: typeof Monaco): void {
+export function dangKyNgonNguVNCODE(monaco: typeof Monaco): void {
   if (monaco.languages.getLanguages().some((lang) => lang.id === VNLANG_ID)) {
     return;
   }
@@ -122,7 +126,7 @@ export function dangKyNgonNguVietCode(monaco: typeof Monaco): void {
   monaco.languages.register({
     id: VNLANG_ID,
     extensions: ['.vn', '.py.vn', '.html.vn'],
-    aliases: ['VietCode (vnlang)', 'vnlang'],
+    aliases: ['VNCODE (vnlang)', 'vnlang'],
   });
 
   monaco.languages.setLanguageConfiguration(VNLANG_ID, {
@@ -313,7 +317,7 @@ export function dangKyNgonNguVietCode(monaco: typeof Monaco): void {
   monaco.languages.register({
     id: VNLANG_PY_ID,
     extensions: ['.py.vn'],
-    aliases: ['VietCode Python (vnlang-py)', 'vnlang-py'],
+    aliases: ['VNCODE Python (vnlang-py)', 'vnlang-py'],
   });
 
   monaco.languages.setLanguageConfiguration(VNLANG_PY_ID, {
@@ -462,6 +466,50 @@ export function dangKyNgonNguVietCode(monaco: typeof Monaco): void {
 
   monaco.languages.registerHoverProvider(VNLANG_ID, taoHoverProvider(false));
   monaco.languages.registerHoverProvider(VNLANG_PY_ID, taoHoverProvider(true));
+
+  // Tắt tooltip tiếng Anh mặc định của Monaco cho HTML/CSS/SCSS/LESS/JS/TS
+  // để khi xem Mã gốc không bị xếp chồng tooltip tiếng Anh bên dưới tiếng Việt
+  const tatHover = (defaults?: {
+    modeConfiguration?: Record<string, unknown>;
+    setModeConfiguration?: (cfg: Record<string, unknown>) => void;
+  }) => {
+    if (!defaults?.setModeConfiguration) return;
+    defaults.setModeConfiguration({
+      ...(defaults.modeConfiguration ?? {}),
+      hovers: false,
+    });
+  };
+  tatHover(monaco.html?.htmlDefaults as unknown as Parameters<typeof tatHover>[0]);
+  tatHover(monaco.css?.cssDefaults as unknown as Parameters<typeof tatHover>[0]);
+  tatHover(monaco.css?.scssDefaults as unknown as Parameters<typeof tatHover>[0]);
+  tatHover(monaco.css?.lessDefaults as unknown as Parameters<typeof tatHover>[0]);
+  tatHover(monaco.typescript?.javascriptDefaults as unknown as Parameters<typeof tatHover>[0]);
+  tatHover(monaco.typescript?.typescriptDefaults as unknown as Parameters<typeof tatHover>[0]);
+
+  // Hover Tooltip tiếng Việt cho chế độ xem Mã gốc / Mã đích trên toàn bộ ngôn ngữ hỗ trợ
+  const taoHoverProviderMaGoc = (monacoLang: string): Monaco.languages.HoverProvider => ({
+    provideHover: (model, position) => {
+      const lineText = model.getLineContent(position.lineNumber);
+      const token = tachTuKhoaTaiViTri(lineText, position.column);
+      if (!token) return null;
+      const dottedWord = tachBieuThucCham(lineText, position.column);
+      const info = traCuuTooltipTuDienMaGoc({ ...token, dottedWord }, monacoLang);
+      if (!info) return null;
+      return {
+        range: {
+          startLineNumber: position.lineNumber,
+          endLineNumber: position.lineNumber,
+          startColumn: token.startColumn,
+          endColumn: token.endColumn,
+        },
+        contents: [{ value: dinhDangTooltipMaGocMarkdown(info) }],
+      };
+    },
+  });
+
+  for (const origLang of DANH_SACH_NGON_NGU_MA_GOC) {
+    monaco.languages.registerHoverProvider(origLang, taoHoverProviderMaGoc(origLang));
+  }
 
   // Chủ đề tối gọn, tương phản tốt với dấu tiếng Việt
   monaco.editor.defineTheme(VIETCODE_THEME_ID, {

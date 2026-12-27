@@ -1,6 +1,6 @@
-# VietCode
+# VNCODE
 
-**VietCode** là không gian lập trình bằng **tiếng Việt có dấu** chạy theo kiến trúc **local-first, offline-first** — dùng ngay trên trình duyệt dưới dạng **Web/PWA tĩnh** (GitHub Pages, không cần máy chủ riêng) và có thêm lớp đóng gói **Desktop Tauri v2** tích hợp **Terminal cục bộ thật (PTY)**.
+**VNCODE** là không gian lập trình bằng **tiếng Việt có dấu** chạy theo kiến trúc **local-first, offline-first** — dùng ngay trên trình duyệt dưới dạng **Web/PWA tĩnh** (GitHub Pages, không cần máy chủ riêng) và có thêm lớp đóng gói **Desktop Tauri v2** tích hợp **Terminal cục bộ thật (PTY)**.
 
 > **Mã nguồn mở & Ghi nhận:** Đây là dự án **mã nguồn mở hoàn toàn**, được tạo ra bằng **Google AI** kết hợp **ý tưởng cá nhân** nhằm mục đích **học tập**, thực hành và giúp việc đọc/viết mã nguồn trở nên gần gũi hơn với người Việt.
 
@@ -39,7 +39,7 @@
 - **HTML/CSS/JS**: chạy trong `<iframe sandbox="allow-scripts">`, tự ghép CSS/JS và `.svg` cục bộ từ dự án, chặn tràn log `postMessage`.
 - **Soi khi hover & `Alt+Click` nhảy dòng**: gắn `data-vc-line` trước khi ghép tệp phụ để giữ đúng số dòng, vẽ khung `<thẻ> · d.N` khi di chuột, làm sáng dòng tương ứng trong Monaco Editor.
 - **Python (Pyodide Web Worker)**: chạy tách luồng qua `pyodideWorker.ts`, tải lười từ jsDelivr (`v0.26.4`) và cache offline bằng Service Worker; nút **Dừng** gọi `worker.terminate()` để ngắt ngay cả vòng lặp vô hạn.
-- Với các ngôn ngữ biên dịch/ngoài trình duyệt (`Rust`, `C`, `C++`, `Go`, `SQL`, `Shell`, `Kotlin`), VietCode hiển thị gợi ý lệnh chạy chuẩn (`cargo run`, `rustc`, `python`, `node`, `go run`, `./gradlew`...) để chạy trên máy cá nhân hoặc trực tiếp trong **Terminal thật** của bản Desktop Tauri v2.
+- Với các ngôn ngữ biên dịch/ngoài trình duyệt (`Rust`, `C`, `C++`, `Go`, `SQL`, `Shell`, `Kotlin`), VNCODE hiển thị gợi ý lệnh chạy chuẩn (`cargo run`, `rustc`, `python`, `node`, `go run`, `./gradlew`...) để chạy trên máy cá nhân hoặc trực tiếp trong **Terminal thật** của bản Desktop Tauri v2.
 
 ### 4. Làm việc với thư mục thật & nhiều nguồn dự án
 - **Thư mục cục bộ trực tiếp** (`src/hooks/useLocalWorkspace.ts`, `src/storage/thuMucCucBo.ts` + File System Access API trên web / native FS trên Tauri):
@@ -119,7 +119,7 @@ File `vite.config.ts` đã cấu hình sẵn `base: './'` và `vite-plugin-pwa`,
 
 1. Vào **Settings → Pages** của repository trên GitHub.
 2. Tại **Build and deployment → Source**, chọn **GitHub Actions**.
-3. Push lên nhánh `main` (hoặc chạy thủ công trong tab **Actions → Triển khai VietCode PWA lên GitHub Pages → Run workflow**).
+3. Push lên nhánh `main` (hoặc chạy thủ công trong tab **Actions → Triển khai VNCODE lên GitHub Pages → Run workflow**).
 
 Workflow sẽ tự chạy `npm run lint`, `npm test`, `npm run build`, tạo `dist/.nojekyll` và xuất bản thẳng lên GitHub Pages.
 

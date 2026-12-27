@@ -416,8 +416,10 @@ export function chuyenHtmlCss(source: string, dir: Direction): WebTransformResul
       continue;
     }
 
-    // Doctype: <!doctype html> <-> <!tài_liệu trang_web>
-    const doctypeMatch = source.slice(lt).match(/^<!\s*(doctype\s+html|tài_liệu\s+trang_web)\s*>/i);
+    // Doctype: <!doctype html> <-> <!tài_liệu trang_web> (chỉ cắt tối đa 48 ký tự tránh O(N²))
+    const doctypeMatch = source
+      .slice(lt, lt + 48)
+      .match(/^<!\s*(doctype\s+html|tài_liệu\s+trang_web)\s*>/i);
     if (doctypeMatch) {
       hit();
       out += dir === 'to-vi' ? '<!tài_liệu trang_web>' : '<!doctype html>';

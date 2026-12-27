@@ -28,7 +28,7 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={install}
-        title="Cài đặt VietCode PWA về máy để mở offline"
+        title="Cài đặt VNCODE về máy để mở offline"
         className="flex items-center gap-1.5 rounded-md border border-[#323745] bg-[#242731] px-2.5 py-1.5 text-xs font-medium text-gray-200 transition-colors hover:bg-[#2e3240] focus-visible:outline-2 focus-visible:outline-blue-500 whitespace-nowrap shrink-0"
       >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -64,7 +64,7 @@ export const PWAInstallButton: React.FC = () => {
             >
               <div className="flex items-center justify-between">
                 <h3 id="ios-install-title" className="text-base font-semibold text-gray-100">
-                  Cài VietCode trên iPhone / iPad
+                  Cài VNCODE trên iPhone / iPad
                 </h3>
                 <button
                   type="button"
@@ -78,7 +78,7 @@ export const PWAInstallButton: React.FC = () => {
               <ol className="mt-3 space-y-2 text-sm leading-relaxed text-gray-300">
                 <li>1. Nhấn nút <strong>Chia sẻ</strong> trên thanh công cụ Safari.</li>
                 <li>2. Cuộn xuống chọn <strong>Thêm vào Màn hình chính</strong>.</li>
-                <li>3. Xác nhận <strong>Thêm</strong> để mở VietCode như app gốc và dùng offline.</li>
+                <li>3. Xác nhận <strong>Thêm</strong> để mở VNCODE như app gốc và dùng offline.</li>
               </ol>
               <button
                 type="button"

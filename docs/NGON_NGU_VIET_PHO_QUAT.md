@@ -1,4 +1,4 @@
-# Thiết kế Ngôn ngữ Lập trình Tiếng Việt Phổ Quát (Universal VietCode)
+# Thiết kế Ngôn ngữ Lập trình Tiếng Việt Phổ Quát (Universal VNCODE)
 
 Tài liệu này trình bày kiến trúc **ánh xạ song ánh 2 chiều (Bijective Dual-View)** giúp mở bất kỳ dự án mã nguồn nào từ GitHub (Web/JS/TS/HTML, Python, Rust, C, C++), đọc và chỉnh sửa bằng **tiếng Việt có dấu**, và khi bấm **Chạy** hoặc xuất dự án thì luôn thực thi/xuất ra **đúng mã gốc hợp lệ**.
 
@@ -6,7 +6,7 @@ Tài liệu này trình bày kiến trúc **ánh xạ song ánh 2 chiều (Bijec
 
 Một sai lầm phổ biến khi làm ngôn ngữ lập trình tiếng Việt là "dịch thô cả file" hoặc dùng regex thay thế. Với dự án GitHub thật, cách đó sẽ gãy ngay trên chuỗi, comment, tên thư viện, lifetime của Rust (`'a`), hay `#include <stdio.h>` của C.
 
-Giải pháp phổ quát của VietCode tách bạch 3 lớp rõ ràng:
+Giải pháp phổ quát của VNCODE tách bạch 3 lớp rõ ràng:
 
 1. **Lớp lưu trữ chuẩn (`Canonical Original Source`)**: Mọi tệp nhập từ GitHub hoặc mẫu đa ngôn ngữ luôn lưu **mã gốc** trong IndexedDB (`file.content`). Nhờ vậy, xuất ZIP hay đối chiếu git diff luôn sạch 100%.
 2. **Lớp hồ sơ ngôn ngữ (`src/transpiler/universal/profiles/*.json`)**: Mỗi ngôn ngữ có một tệp JSON định nghĩa bảng từ khóa **song ánh 1-1** (`orig` duy nhất ↔ `vi` duy nhất) gắn với **nhóm ngữ nghĩa chung** (`Cấu trúc`, `Biến`, `Điều kiện`, `Vòng lặp`, `Đối tượng`, `Lỗi`, `Bất đồng bộ`, `Kiểu an toàn`, `Tiền xử lý`).
@@ -42,11 +42,11 @@ Giải pháp phổ quát của VietCode tách bạch 3 lớp rõ ràng:
 
 - **JavaScript / HTML**: Khi bấm **Chạy**, hệ thống luôn lấy mã gốc (`file.content`, đã quy đổi ngược từ bản tiếng Việt nếu bạn vừa sửa) để thực thi trong `<iframe sandbox="allow-scripts">`.
 - **Python**: Chuyển về mã Python gốc rồi chạy qua Pyodide (WebAssembly).
-- **Rust / C / C++ / TypeScript**: Trình duyệt tĩnh không tự chạy `rustc` / `gcc` / `g++` cục bộ. VietCode hiển thị rõ lệnh biên dịch/chạy gốc tương ứng, kèm nút sao chép mã gốc và xuất ZIP — không giả lập kết quả.
+- **Rust / C / C++ / TypeScript**: Trình duyệt tĩnh không tự chạy `rustc` / `gcc` / `g++` cục bộ. VNCODE hiển thị rõ lệnh biên dịch/chạy gốc tương ứng, kèm nút sao chép mã gốc và xuất ZIP — không giả lập kết quả.
 
 ## 4. Lộ trình nâng cấp giai đoạn 2 (tuỳ chọn)
 
 - Gắn **Tree-sitter WASM** để phân tích cây cú pháp AST thật (hiểu ngữ cảnh sâu hơn cả lexer: phân biệt rõ kiểu trả về, tên biến trùng từ khóa, macro phức tạp).
 - Bổ sung từ điển cho **Go, Java, C#, Kotlin, Swift, SQL, Bash**.
-- Tích hợp **bản dịch tên biến/hàm theo từ điển phụ của từng dự án** (`.vietcode-map.json`) để tách riêng phần từ khóa ngôn ngữ khỏi phần định danh nghiệp vụ.
+- Tích hợp **bản dịch tên biến/hàm theo từ điển phụ của từng dự án** (`.vncode-map.json`) để tách riêng phần từ khóa ngôn ngữ khỏi phần định danh nghiệp vụ.
 - Gắn **WebContainer / compiler WASM** nếu sau này muốn chạy trực tiếp TypeScript/Rust/C ngay trong trình duyệt.

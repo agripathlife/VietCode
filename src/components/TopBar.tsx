@@ -1,5 +1,5 @@
 import React from 'react';
-import { Code2, Play, Square } from 'lucide-react';
+import { Play, Square } from 'lucide-react';
 import { layProfileNgonNgu } from '../transpiler/universal/universalEngine';
 import type { TargetLang, UniversalLang } from '../types';
 import { OverflowMenu, type ThongTinBoNho } from './OverflowMenu';
@@ -51,11 +51,13 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Trái: Logo + Dropdown ngôn ngữ đích */}
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <div className="flex shrink-0 items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md border border-blue-500/30 bg-blue-600/20 text-blue-400">
-            <Code2 className="h-4 w-4" aria-hidden="true" />
-          </div>
+          <img
+            src="./pwa-192x192.png"
+            alt="VNCODE"
+            className="h-7 w-7 rounded-full object-cover ring-1 ring-white/15"
+          />
           <span className="hidden sm:inline whitespace-nowrap shrink-0 text-sm font-semibold tracking-tight text-gray-100">
-            VietCode PWA
+            VNCODE
           </span>
         </div>
 

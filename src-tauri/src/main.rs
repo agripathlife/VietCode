@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    vietcode_desktop_lib::run();
+    vncode_desktop_lib::run();
 }

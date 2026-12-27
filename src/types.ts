@@ -42,6 +42,10 @@ export interface ProjectFile {
   githubMeta?: GitHubMeta;
   /** Đường dẫn tương đối chuẩn hóa trong thư mục cục bộ đang gắn qua File System Access API */
   localPath?: string;
+  /** true khi tệp mới chỉ lập chỉ mục metadata, chưa đọc/tải nội dung để tránh đơ khi mở repo lớn */
+  lazy?: boolean;
+  /** Kích thước tệp gốc tính theo byte (dùng để cảnh báo trước khi mở / dịch tự động) */
+  sizeBytes?: number;
   updatedAt: number;
 }
 

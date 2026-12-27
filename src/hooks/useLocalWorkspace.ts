@@ -80,7 +80,9 @@ export function useLocalWorkspace({
 
       const nextSigs = new Map<string, string>();
       for (const f of scanned.files) {
-        nextSigs.set(f.id, bamNoiDungCucBo(f.content));
+        if (!f.lazy) {
+          nextSigs.set(f.id, bamNoiDungCucBo(f.content));
+        }
       }
 
       setLocalFolderName(scanned.folderName);
@@ -110,8 +112,8 @@ export function useLocalWorkspace({
       if (scanned.skippedSystem > 0) skippedParts.push(`${scanned.skippedSystem} tệp hệ thống/.gitignore`);
       const skippedNote = skippedParts.length > 0 ? ` (đã bỏ qua ${skippedParts.join(', ')})` : '';
       const modeHint = isTauriDesktop
-        ? 'Terminal thật (PTY) đã sẵn sàng trong thư mục này — Ctrl+S tự chuyển mã gốc và ghi xuống đĩa.'
-        : 'Nhấn Ctrl+S để ghi trực tiếp ra ổ đĩa.';
+        ? 'Mở tệp nào sẽ đọc tệp đó để tránh đơ máy. Terminal thật (PTY) đã sẵn sàng — Ctrl+S tự chuyển mã gốc và ghi xuống đĩa.'
+        : 'Mở tệp nào sẽ đọc tệp đó để tránh đơ máy. Nhấn Ctrl+S để ghi trực tiếp ra ổ đĩa.';
       themLog(
         'system',
         `Đã gắn thư mục cục bộ "${scanned.folderName}" với ${scanned.files.length} tệp${skippedNote}. ${modeHint}`
@@ -157,6 +159,10 @@ export function useLocalWorkspace({
 
   const handleSaveActiveToDisk = useCallback(async () => {
     if (!platform.getCurrentDirectory() || !activeFile) return;
+    if (activeFile.lazy) {
+      themLog('warn', `Tệp "${activeFile.name}" chưa đọc nội dung từ đĩa nên bỏ qua thao tác lưu.`);
+      return;
+    }
     setIsSavingLocal(true);
     try {
       const result = await ghiMotTepRaDia(activeFile);
@@ -184,7 +190,7 @@ export function useLocalWorkspace({
 
   const handleSaveAllLocal = useCallback(async () => {
     if (!platform.getCurrentDirectory()) return;
-    const targets = files.filter((f) => dirtyFileIds.has(f.id));
+    const targets = files.filter((f) => !f.lazy && dirtyFileIds.has(f.id));
     if (targets.length === 0) return;
 
     setIsSavingLocal(true);
@@ -239,7 +245,9 @@ export function useLocalWorkspace({
 
       const nextSigs = new Map<string, string>();
       for (const f of scanned.files) {
-        nextSigs.set(f.id, bamNoiDungCucBo(f.content));
+        if (!f.lazy) {
+          nextSigs.set(f.id, bamNoiDungCucBo(f.content));
+        }
       }
 
       const nextIds = new Set(scanned.files.map((f) => f.id));
@@ -312,6 +320,14 @@ export function useLocalWorkspace({
     [platform]
   );
 
+  const markLocalFileLoaded = useCallback((fileId: string, content: string) => {
+    setLocalDiskSignatures((prev) => {
+      const next = new Map(prev);
+      next.set(fileId, bamNoiDungCucBo(content));
+      return next;
+    });
+  }, []);
+
   return {
     localFolderName,
     localFolderRoot,
@@ -321,6 +337,7 @@ export function useLocalWorkspace({
     syncConfirmOpen,
     setSyncConfirmOpen,
     resetLocalWorkspaceState,
+    markLocalFileLoaded,
     handleOpenLocalFolder,
     handleSaveActiveToDisk,
     handleSaveAllLocal,

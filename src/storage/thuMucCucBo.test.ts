@@ -487,3 +487,36 @@ test('doiTenTepTrenDia và xoaTepTrenDia đồng bộ trực tiếp trên handle
   await assert.rejects(() => doiTenTepTrenDia(root, 'src/a.ts', '../ngoai.ts'));
 });
 
+test('quetThuMucCucBo(lazy: true) chỉ lập chỉ mục metadata, không đọc nội dung và không báo dirty nhầm', async () => {
+  let readCount = 0;
+  const lazyFile: TepCucBoFileHandle = {
+    kind: 'file',
+    name: 'app.ts',
+    async getFile() {
+      return {
+        size: 1234,
+        lastModified: 1000,
+        async arrayBuffer() {
+          readCount += 1;
+          return new TextEncoder().encode('export const x = 1;').buffer;
+        },
+      };
+    },
+    async createWritable() {
+      return { async write() {}, async close() {} };
+    },
+  };
+  const root = taoMockDirHandle('repo-lon', [taoMockDirHandle('src', [lazyFile])]);
+
+  const res = await quetThuMucCucBo(root, { lazy: true });
+  assert.equal(readCount, 0, 'Không được đọc arrayBuffer của tệp khi quét chế độ lazy');
+  assert.equal(res.files.length, 1);
+  assert.equal(res.files[0].lazy, true);
+  assert.equal(res.files[0].content, '');
+  assert.equal(res.files[0].sizeBytes, 1234);
+  assert.equal(res.handleMap.has('src/app.ts'), true);
+
+  // Tệp lazy chưa tải không bao giờ được đánh dấu là chưa lưu (dirty)
+  const dirty = tinhTapTepChuaLuu(res.files, new Map());
+  assert.equal(dirty.size, 0);
+});

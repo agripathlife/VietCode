@@ -58,8 +58,7 @@ function taoChuKyTep(file: ProjectFile): string {
     file.universalLang ?? '',
     file.localPath ?? '',
     gh,
-    file.content.length,
-    bamNoiDungNhe(file.content),
+    file.lazy ? `lazy:${file.sizeBytes ?? 0}` : `${file.content.length}:${bamNoiDungNhe(file.content)}`,
   ].join('|');
 }
 
@@ -409,7 +408,7 @@ export function gopTepChongTrung(
  */
 export async function xuatDuAnRaZip(
   files: ProjectFile[],
-  tenFileZip = 'vietcode-du-an.zip'
+  tenFileZip = 'vncode-du-an.zip'
 ): Promise<void> {
   const zip = new JSZip();
   for (const file of files) {

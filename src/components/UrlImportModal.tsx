@@ -559,7 +559,7 @@ export const UrlImportModal: React.FC<UrlImportModalProps> = ({
                       <span>
                         {envDefaultProxy
                           ? 'Đã có URL relay mặc định từ biến VITE_CORS_PROXY_URL. '
-                          : 'VietCode không tự gửi URL của bạn qua proxy bên thứ ba khi chưa cấu hình. '}
+                          : 'VNCODE không tự gửi URL của bạn qua proxy bên thứ ba khi chưa cấu hình. '}
                         Địa chỉ nội bộ (localhost / IP LAN) chỉ được chuyển tiếp khi bạn dùng Cầu nối localhost trên chính máy mình.
                       </span>
                     </p>

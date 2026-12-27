@@ -31,25 +31,25 @@ test('kiemTraUrlDich chỉ cho phép http/https công khai và không chứa cre
 
 test('worker trả health JSON, hỗ trợ OPTIONS và chặn method/origin/SSRF không hợp lệ', async () => {
   const healthRes = await worker.fetch(new Request('https://relay.test/'), {
-    ALLOWED_ORIGINS: 'https://vietcode.github.io',
+    ALLOWED_ORIGINS: 'https://vncode.github.io',
   });
   // Request không có Origin header bị từ chối khi ALLOWED_ORIGINS giới hạn
   assert.equal(healthRes.status, 403);
 
   const okHealthRes = await worker.fetch(
-    new Request('https://relay.test/', { headers: { Origin: 'https://vietcode.github.io' } }),
-    { ALLOWED_ORIGINS: 'https://vietcode.github.io' }
+    new Request('https://relay.test/', { headers: { Origin: 'https://vncode.github.io' } }),
+    { ALLOWED_ORIGINS: 'https://vncode.github.io' }
   );
   assert.equal(okHealthRes.status, 200);
-  assert.equal(okHealthRes.headers.get('Access-Control-Allow-Origin'), 'https://vietcode.github.io');
+  assert.equal(okHealthRes.headers.get('Access-Control-Allow-Origin'), 'https://vncode.github.io');
   assert.equal(okHealthRes.headers.get('Vary'), 'Origin');
 
   const optRes = await worker.fetch(
     new Request('https://relay.test/', {
       method: 'OPTIONS',
-      headers: { Origin: 'https://vietcode.github.io' },
+      headers: { Origin: 'https://vncode.github.io' },
     }),
-    { ALLOWED_ORIGINS: 'https://vietcode.github.io' }
+    { ALLOWED_ORIGINS: 'https://vncode.github.io' }
   );
   assert.equal(optRes.status, 204);
 

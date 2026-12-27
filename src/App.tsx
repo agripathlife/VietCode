@@ -60,10 +60,12 @@ import { getPlatformAdapter } from './platform';
 import { phanTichLoiQuyenTruyCap } from './storage/thuMucCucBo';
 import { chuyenHtmlCssThongMinh } from './transpiler/htmlCssTranspiler';
 import { suyLuanNgonNguTuTenFile, transpileVietnamese } from './transpiler/transpiler';
+import { taiMotFileGitHub } from './github/githubLoader';
 import {
   chuyenSangTiengViet,
   chuyenVeMaGoc,
   layProfileNgonNgu,
+  nenBoQuaDichTuDong,
   nhanDienNgonNguTuTenFile,
 } from './transpiler/universal/universalEngine';
 import type { CodeViewMode, IdentifierMode, LogEntry, ProjectFile, TargetLang } from './types';
@@ -207,6 +209,9 @@ export default function App() {
   const [hoveredLine, setHoveredLine] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectFile | null>(null);
   const [clearProjectConfirmOpen, setClearProjectConfirmOpen] = useState(false);
+  const [loadingFileId, setLoadingFileId] = useState<string | null>(null);
+  const [loadFileErrors, setLoadFileErrors] = useState<Map<string, string>>(() => new Map());
+  const [retryLoadTick, setRetryLoadTick] = useState(0);
 
   // Lớp nền tảng: tự nhận diện Web/PWA (mặc định) hoặc Tauri v2 Desktop (PTY thật)
   const platform = useMemo(() => getPlatformAdapter(), []);
@@ -328,6 +333,7 @@ export default function App() {
     syncConfirmOpen,
     setSyncConfirmOpen,
     resetLocalWorkspaceState,
+    markLocalFileLoaded,
     handleOpenLocalFolder,
     handleSaveActiveToDisk,
     handleSaveAllLocal,
@@ -364,7 +370,7 @@ export default function App() {
           id: taoLogId(),
           level: 'system',
           message:
-            'VietCode PWA đã sẵn sàng. Ctrl+Enter / F5 để chạy, Ctrl+P mở nhanh tệp, Ctrl+Shift+F tìm toàn dự án.',
+            'VNCODE đã sẵn sàng. Ctrl+Enter / F5 để chạy, Ctrl+P mở nhanh tệp, Ctrl+Shift+F tìm toàn dự án.',
           timestamp: taoThoiGian(),
         },
       ]);
@@ -498,13 +504,38 @@ export default function App() {
   const previewSourceContent =
     rawActiveContent.length <= 1500 ? rawActiveContent : debouncedPreviewContent;
 
+  const translateGuard = useMemo(() => {
+    if (!activeFile || activeFile.lazy) return { skip: false as const };
+    return nenBoQuaDichTuDong(activeFile.content);
+  }, [activeFile]);
+
+  const skipTranslateNotice = useMemo(() => {
+    if (!activeFile || !translateGuard.skip) return null;
+    const sizeKb = Math.max(1, Math.round((activeFile.sizeBytes ?? activeFile.content.length) / 1024));
+    if (translateGuard.reason === 'minified_line') {
+      return `Tệp có dòng rất dài/mã nén (~${sizeKb} KB) — tự động hiển thị mã gốc và tắt word-wrap/lint để tránh đơ trình duyệt.`;
+    }
+    if (translateGuard.reason === 'too_many_lines') {
+      return `Tệp có hơn 3.000 dòng (~${sizeKb} KB) — tự động hiển thị mã gốc và tắt dịch 2 chiều để giữ trình soạn thảo mượt.`;
+    }
+    return `Tệp lớn (~${sizeKb} KB) — tự động hiển thị mã gốc và tắt dịch 2 chiều để tránh đơ trình duyệt.`;
+  }, [activeFile, translateGuard]);
+
   const universalVi = useMemo(() => {
-    if (!isUniversalFile || !activeFile?.universalLang) return null;
+    if (!isUniversalFile || !activeFile?.universalLang || activeFile.lazy || translateGuard.skip) {
+      return null;
+    }
     return chuyenSangTiengViet(activeFile.content, activeFile.universalLang);
-  }, [isUniversalFile, activeFile?.content, activeFile?.universalLang]);
+  }, [
+    isUniversalFile,
+    activeFile?.content,
+    activeFile?.universalLang,
+    activeFile?.lazy,
+    translateGuard.skip,
+  ]);
 
   const editorDisplayValue = useMemo(() => {
-    if (!activeFile) return '';
+    if (!activeFile || activeFile.lazy) return '';
     if (isUniversalFile && codeViewMode === 'vi' && universalVi) {
       return universalVi.code;
     }
@@ -512,13 +543,13 @@ export default function App() {
   }, [activeFile, isUniversalFile, codeViewMode, universalVi]);
 
   const companionCode = useMemo(() => {
-    if (!activeFile || !isUniversalFile) return '';
+    if (!activeFile || !isUniversalFile || activeFile.lazy) return '';
     return codeViewMode === 'vi' ? activeFile.content : universalVi?.code ?? activeFile.content;
   }, [activeFile, isUniversalFile, codeViewMode, universalVi]);
 
   const transpiled = useMemo(
     () =>
-      isUniversalFile
+      isUniversalFile || translateGuard.skip || activeFile?.lazy
         ? {
             code: activeFile?.content ?? '',
             targetLang,
@@ -531,6 +562,8 @@ export default function App() {
         : transpileVietnamese(previewSourceContent, targetLang, identifierMode),
     [
       isUniversalFile,
+      translateGuard.skip,
+      activeFile?.lazy,
       activeFile?.content,
       previewSourceContent,
       targetLang,
@@ -539,10 +572,88 @@ export default function App() {
     ]
   );
 
-  // Hàm lấy nội dung hiển thị cho Tìm kiếm toàn dự án (hỗ trợ cả góc nhìn tiếng Việt của tệp phổ quát)
+  // Nạp nội dung tệp theo yêu cầu (on-demand) khi người dùng mở 1 tệp lazy (cục bộ hoặc GitHub)
+  useEffect(() => {
+    if (!activeFile || !activeFile.lazy) {
+      setLoadingFileId((prev) => (prev === activeId ? null : prev));
+      return;
+    }
+    if (loadFileErrors.has(activeFile.id)) return;
+
+    const fileId = activeFile.id;
+    const localPath = activeFile.localPath;
+    const githubMeta = activeFile.githubMeta;
+    if (!localPath && !githubMeta) return;
+
+    let cancelled = false;
+    const controller = new AbortController();
+    setLoadingFileId(fileId);
+
+    const loadPromise = localPath
+      ? platform.readFile(localPath)
+      : taiMotFileGitHub(githubMeta!, controller.signal);
+
+    loadPromise
+      .then((content) => {
+        if (cancelled) return;
+        setFiles((prev) =>
+          prev.map((f) =>
+            f.id === fileId
+              ? {
+                  ...f,
+                  content,
+                  lazy: false,
+                  sizeBytes: f.sizeBytes ?? content.length,
+                }
+              : f
+          )
+        );
+        if (localPath) {
+          markLocalFileLoaded(fileId, content);
+        }
+        setLoadFileErrors((prev) => {
+          if (!prev.has(fileId)) return prev;
+          const next = new Map(prev);
+          next.delete(fileId);
+          return next;
+        });
+      })
+      .catch((err) => {
+        if (cancelled || (err instanceof Error && err.name === 'AbortError')) return;
+        const msg = localPath
+          ? phanTichLoiQuyenTruyCap(err).message
+          : err instanceof Error
+            ? err.message
+            : 'Không tải được nội dung tệp.';
+        setLoadFileErrors((prev) => {
+          const next = new Map(prev);
+          next.set(fileId, msg);
+          return next;
+        });
+        themLog('error', `Không mở được "${activeFile.name}": ${msg}`);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingFileId((prev) => (prev === fileId ? null : prev));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [activeFile, activeId, loadFileErrors, markLocalFileLoaded, platform, retryLoadTick, themLog]);
+
+  // Hàm lấy nội dung hiển thị cho Tìm kiếm toàn dự án (hỗ trợ cả góc nhìn tiếng Việt của tệp phổ quát, bỏ qua tệp lớn/nén)
   const getSearchContent = useCallback(
     (file: ProjectFile) => {
-      if (file.origin === 'universal' && file.universalLang && codeViewMode === 'vi') {
+      if (file.lazy) return '';
+      if (
+        file.origin === 'universal' &&
+        file.universalLang &&
+        codeViewMode === 'vi' &&
+        !nenBoQuaDichTuDong(file.content).skip
+      ) {
         return chuyenSangTiengViet(file.content, file.universalLang).code;
       }
       return file.content;
@@ -602,7 +713,9 @@ export default function App() {
       setFiles((prev) =>
         prev.map((f) => {
           if (f.id !== id) return f;
-          if (f.origin === 'universal' && f.universalLang && codeViewMode === 'vi') {
+          if (f.lazy) return f;
+          const skipConvert = nenBoQuaDichTuDong(value).skip;
+          if (f.origin === 'universal' && f.universalLang && codeViewMode === 'vi' && !skipConvert) {
             const restored = chuyenVeMaGoc(value, f.universalLang).code;
             return { ...f, content: restored, updatedAt: Date.now() };
           }
@@ -693,7 +806,7 @@ export default function App() {
           ? `# Tệp Python mới: ${finalName}\nin_ra("Xin chào từ Python tiếng Việt!")\n`
           : lang === 'html'
             ? `<!tài_liệu trang_web>\n<trang_web ngôn_ngữ="vi">\n<đầu_trang>\n  <siêu_dữ_liệu bảng_mã="UTF-8" />\n  <tiêu_đề>${finalName}</tiêu_đề>\n  <định_dạng>\n    nội_dung_web {\n      cách_tính_khung: tính_cả_viền;\n      phông_chữ: system-ui, sans-serif;\n      đệm_trong: 24px;\n      nền: #0f172a;\n      màu_chữ: #f8fafc;\n    }\n  </định_dạng>\n</đầu_trang>\n<nội_dung_web>\n  <tiêu_đề_2>Xin chào từ ${finalName}</tiêu_đề_2>\n  <đoạn_văn>Tệp web tiếng Việt mới đã sẵn sàng để chỉnh sửa!</đoạn_văn>\n  <mã_lệnh>\n    in_ra("HTML/CSS/JS tiếng Việt đã chạy!");\n  </mã_lệnh>\n</nội_dung_web>\n</trang_web>\n`
-            : `// Tệp tiếng Việt phổ quát: ${finalName}\nhằng lời_chào = "Xin chào VietCode!";\nin_ra(lời_chào);\n`;
+            : `// Tệp tiếng Việt phổ quát: ${finalName}\nhằng lời_chào = "Xin chào VNCODE!";\nin_ra(lời_chào);\n`;
 
       const newFile: ProjectFile = {
         id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -965,11 +1078,22 @@ export default function App() {
       themLog('warn', 'Không có tệp nào để xuất ZIP.');
       return;
     }
+    const loadedFiles = files.filter((f) => !f.lazy);
+    const lazyCount = files.length - loadedFiles.length;
+    if (loadedFiles.length === 0) {
+      themLog(
+        'warn',
+        `Chưa có tệp nào được nạp nội dung (${lazyCount} tệp đang ở chế độ mở theo yêu cầu). Hãy mở tệp cần xuất trước khi xuất ZIP.`
+      );
+      return;
+    }
     try {
-      await xuatDuAnRaZip(files, 'vietcode-du-an.zip');
+      await xuatDuAnRaZip(loadedFiles, 'vncode-du-an.zip');
+      const lazyNote =
+        lazyCount > 0 ? ` (đã bỏ qua ${lazyCount} tệp chưa mở để tránh xuất tệp rỗng)` : '';
       themLog(
         'system',
-        `Đã đóng gói và tải xuống ${files.length} tệp (giữ nguyên mã gốc cho các tệp GitHub/đa ngôn ngữ).`
+        `Đã đóng gói và tải xuống ${loadedFiles.length} tệp (giữ nguyên mã gốc cho các tệp GitHub/đa ngôn ngữ)${lazyNote}.`
       );
     } catch (err) {
       themLog('error', `Lỗi khi xuất ZIP: ${err instanceof Error ? err.message : String(err)}`);
@@ -1703,6 +1827,21 @@ export default function App() {
               companionCode={companionCode}
               companionReplacedCount={universalVi?.replacedCount ?? 0}
               hoveredLine={hoveredLine}
+              isLoadingFile={Boolean(activeFile && loadingFileId === activeFile.id)}
+              loadError={activeFile ? loadFileErrors.get(activeFile.id) ?? null : null}
+              skipTranslateNotice={skipTranslateNotice}
+              onRetryLoad={
+                activeFile
+                  ? () => {
+                      setLoadFileErrors((prev) => {
+                        const next = new Map(prev);
+                        next.delete(activeFile.id);
+                        return next;
+                      });
+                      setRetryLoadTick((n) => n + 1);
+                    }
+                  : undefined
+              }
               onSubTabChange={setEditorSubTab}
               onChangeContent={handleChangeContent}
               onRunShortcut={handleRun}
@@ -1904,7 +2043,7 @@ export default function App() {
         {isDesktop && !isWebMode && !isExternalRuntime && targetLang === 'javascript' && hasRunOnce && (
           <iframe
             key={iframeKey}
-            title="JavaScript Sandbox VietCode"
+            title="JavaScript Sandbox VNCODE"
             sandbox="allow-scripts"
             srcDoc={srcDoc}
             data-testid="js-hidden-sandbox"

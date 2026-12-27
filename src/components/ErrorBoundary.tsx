@@ -28,7 +28,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('[VietCode ErrorBoundary]', error, info.componentStack);
+    console.error('[VNCODE ErrorBoundary]', error, info.componentStack);
   }
 
   handleReload = (): void => {
@@ -52,7 +52,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             </div>
             <div className="min-w-0 space-y-1">
               <h1 className="text-base font-semibold text-gray-100">
-                VietCode gặp sự cố hiển thị
+                VNCODE gặp sự cố hiển thị
               </h1>
               <p className="text-xs leading-relaxed text-gray-400">
                 Dự án của bạn vẫn được lưu an toàn trên trình duyệt (IndexedDB). Bạn có thể tải lại

@@ -1,4 +1,4 @@
-name: Triển khai VietCode PWA lên GitHub Pages
+name: Triển khai VNCODE lên GitHub Pages
 
 on:
   push:

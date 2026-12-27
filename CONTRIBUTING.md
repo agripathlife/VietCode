@@ -1,6 +1,6 @@
-# Hướng dẫn đóng góp cho VietCode
+# Hướng dẫn đóng góp cho VNCODE
 
-Cảm ơn bạn đã quan tâm tới **VietCode** — dự án mã nguồn mở phục vụ học tập! Mọi đóng góp từ sửa lỗi nhỏ, bổ sung từ điển tiếng Việt dễ hiểu hơn cho tới thêm ngôn ngữ mới đều rất được chào đón.
+Cảm ơn bạn đã quan tâm tới **VNCODE** — dự án mã nguồn mở phục vụ học tập! Mọi đóng góp từ sửa lỗi nhỏ, bổ sung từ điển tiếng Việt dễ hiểu hơn cho tới thêm ngôn ngữ mới đều rất được chào đón.
 
 ## Cách đóng góp nhanh
 

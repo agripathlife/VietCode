@@ -15,7 +15,7 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'prompt',
         includeAssets: [
-          'icon.svg',
+          'favicon.ico',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -24,11 +24,11 @@ export default defineConfig(() => {
         manifest: {
           id: './',
           lang: 'vi',
-          name: 'VietCode PWA',
-          short_name: 'VietCode',
+          name: 'VNCODE',
+          short_name: 'VNCODE',
           categories: ['development', 'education', 'utilities'],
           description:
-            'Trình soạn thảo mã nguồn bằng tiếng Việt có dấu chạy client-side, chuyển mã sang HTML/CSS/JS, JavaScript, Python, Rust, C, C++ và xem song song 2 chiều cho 8 ngôn ngữ.',
+            'Trình soạn thảo mã nguồn bằng tiếng Việt có dấu chạy client-side, chuyển mã sang HTML/CSS/JS, JavaScript, Python, Rust, C, C++ và xem song song 2 chiều cho 9 ngôn ngữ.',
           theme_color: '#14151a',
           background_color: '#14151a',
           display: 'standalone',
@@ -80,7 +80,7 @@ export default defineConfig(() => {
               urlPattern: /\/assets\/(?:ts|css|html|json)\.worker-.*\.js$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'vietcode-monaco-workers-v1',
+                cacheName: 'vncode-monaco-workers-v1',
                 expiration: {
                   maxEntries: 12,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
@@ -95,7 +95,7 @@ export default defineConfig(() => {
               urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/pyodide\/v0\.26\.4\/full\/.*/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'vietcode-pyodide-v0264',
+                cacheName: 'vncode-pyodide-v0264',
                 expiration: {
                   maxEntries: 60,
                   maxAgeSeconds: 60 * 60 * 24 * 90,

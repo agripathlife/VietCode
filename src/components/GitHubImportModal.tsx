@@ -4,6 +4,7 @@ import {
   parseGitHubUrl,
   taiCayThuMucGitHub,
   taiNoiDungFileGitHub,
+  taoDanhSachTepGitHubLazy,
   type GitHubFileItem,
   type GitHubLoadProgress,
   type LoadedGitHubTree,
@@ -38,6 +39,7 @@ export const GitHubImportModal: React.FC<GitHubImportModalProps> = ({
   const [error, setError] = useState('');
   const [tree, setTree] = useState<LoadedGitHubTree | null>(null);
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
+  const [lazyMode, setLazyMode] = useState(true);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -145,6 +147,25 @@ export const GitHubImportModal: React.FC<GitHubImportModalProps> = ({
     setError('');
     setLoadingFiles(true);
     const paths = Array.from(selectedPaths);
+    if (lazyMode) {
+      const selectedItems = tree.files.filter((f) => selectedPaths.has(f.path));
+      const lazyFiles = taoDanhSachTepGitHubLazy(
+        tree.owner,
+        tree.repo,
+        tree.branch,
+        selectedItems
+      );
+      const skippedNote =
+        tree.skippedLargeCount > 0 ? ` (bỏ qua ${tree.skippedLargeCount} tệp > 1 MB)` : '';
+      onImportFiles(
+        lazyFiles,
+        `Đã gắn ${lazyFiles.length} tệp từ ${tree.owner}/${tree.repo} (${tree.branch}) ở chế độ mở theo yêu cầu — bấm tệp nào sẽ tải tệp đó${skippedNote}.`
+      );
+      setLoadingFiles(false);
+      onClose();
+      return;
+    }
+
     setProgress({ loaded: 0, total: paths.length, failed: 0, currentPath: '' });
 
     const controller = new AbortController();
@@ -335,6 +356,19 @@ export const GitHubImportModal: React.FC<GitHubImportModalProps> = ({
                   Bỏ chọn
                 </button>
               </div>
+
+              <label className="flex cursor-pointer items-center gap-2 border-b border-[#222633] bg-[#141720] px-3 py-1.5 text-[11px] text-emerald-200/90">
+                <input
+                  type="checkbox"
+                  checked={lazyMode}
+                  disabled={loadingFiles}
+                  onChange={(e) => setLazyMode(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-gray-600 bg-[#14151a] text-emerald-500 focus:ring-emerald-500"
+                />
+                <span>
+                  Chỉ lập chỉ mục cây tệp — mở tệp nào tải tệp đó (khuyên dùng, tránh đơ máy)
+                </span>
+              </label>
 
               {/* Cảnh báo trung thực cho repo rất lớn / tệp > 1 MB */}
               {(tree.truncated ||

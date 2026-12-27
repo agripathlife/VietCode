@@ -1,6 +1,6 @@
 {
   "meta": {
-    "name": "Từ điển VietCode",
+    "name": "Từ điển VNCODE",
     "version": "1.1.0",
     "description": "Bảng ánh xạ từ khóa lập trình tiếng Việt có dấu sang JavaScript và Python, đã đồng bộ đầy đủ với web.json và python.json (Chặng 2)."
   },

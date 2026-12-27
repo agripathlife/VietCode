@@ -16,7 +16,7 @@ export function taoDuAnMau(): ProjectFile[] {
       content: `// Ví dụ JavaScript viết bằng tiếng Việt có dấu
 // Nhấn Ctrl+Enter (hoặc nút Chạy) để xem kết quả ở Terminal!
 
-hằng lời_chào = "Xin chào từ VietCode PWA!";
+hằng lời_chào = "Xin chào từ VNCODE!";
 biến tổng_điểm = 0;
 hằng danh_sách_điểm = [8, 9.5, 7, 10, 8.5];
 
@@ -186,7 +186,7 @@ in_ra(f"Tổng danh sách: {tổng_cộng}, lớn nhất: {lớn_nhất(danh_sá
 </đầu_trang>
 <nội_dung_web>
   <khối lớp="hop">
-    <tiêu_đề_1>Bộ đếm VietCode</tiêu_đề_1>
+    <tiêu_đề_1>Bộ đếm VNCODE</tiêu_đề_1>
     <đoạn_văn>Toàn bộ HTML, CSS và JavaScript đều viết bằng tiếng Việt có dấu dễ đọc ngay!</đoạn_văn>
     <khối mã="hien-thi" lớp="so">0</khối>
     <khối lớp="nhom-nut">

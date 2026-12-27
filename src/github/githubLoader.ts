@@ -1,5 +1,5 @@
 import { nhanDienNgonNguTuTenFile } from '../transpiler/universal/universalEngine';
-import type { ProjectFile, TargetLang, UniversalLang } from '../types';
+import type { GitHubMeta, ProjectFile, TargetLang, UniversalLang } from '../types';
 
 export interface ParsedGitHubRepo {
   owner: string;
@@ -72,6 +72,8 @@ const SUPPORTED_EXTS = [
   '.zsh',
   '.kt',
   '.kts',
+  '.ino',
+  '.pde',
 ];
 
 // Chỉ bỏ qua đúng thư mục phụ thuộc/build theo ranh giới '/', tránh loại nhầm "src/rebuild/..."
@@ -206,6 +208,57 @@ function mapTargetLang(lang: UniversalLang): TargetLang {
   if (lang === 'python') return 'python';
   if (lang === 'html' || lang === 'css') return 'html';
   return 'javascript';
+}
+
+/**
+ * Tạo danh sách tệp GitHub dạng lazy (chỉ lưu metadata đường dẫn + dung lượng + githubMeta),
+ * không tải nội dung trước để mở cả repo lớn tức thì mà không làm đơ trình duyệt.
+ */
+export function taoDanhSachTepGitHubLazy(
+  owner: string,
+  repo: string,
+  branch: string,
+  items: GitHubFileItem[]
+): ProjectFile[] {
+  const now = Date.now();
+  const rootFolder = `${repo}`;
+  return items.map((item, idx) => {
+    const parts = item.path.split('/');
+    const name = parts.pop() || item.path;
+    const folder = parts.length > 0 ? `${rootFolder}/${parts.join('/')}` : rootFolder;
+    const universalLang = item.lang || nhanDienNgonNguTuTenFile(name);
+    return {
+      id: `gh-${now}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      folder,
+      content: '',
+      targetLang: mapTargetLang(universalLang),
+      universalLang,
+      origin: 'universal',
+      githubMeta: { owner, repo, branch, path: item.path },
+      lazy: true,
+      sizeBytes: item.size,
+      updatedAt: now,
+    };
+  });
+}
+
+/**
+ * Tải nội dung của đúng 1 tệp từ raw.githubusercontent.com khi người dùng mở tệp lazy.
+ */
+export async function taiMotFileGitHub(
+  meta: GitHubMeta,
+  signal?: AbortSignal
+): Promise<string> {
+  const encodedBranch = encodePathSegments(meta.branch);
+  const rawUrl = `https://raw.githubusercontent.com/${meta.owner}/${meta.repo}/${encodedBranch}/${encodePathSegments(
+    meta.path
+  )}`;
+  const res = await fetch(rawUrl, { signal });
+  if (!res.ok) {
+    throw new Error(`Không tải được "${meta.path}" từ GitHub (HTTP ${res.status}).`);
+  }
+  return res.text();
 }
 
 /**
