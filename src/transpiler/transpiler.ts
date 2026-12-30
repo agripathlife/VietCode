@@ -1,4 +1,5 @@
 import rawDictionary from './dictionaries/vi.json';
+import typescriptProfileRaw from './universal/profiles/typescript.json';
 import { chuanHoaTenTiengViet, coDauTiengViet } from './chuanHoaTen';
 import { tokenize } from './lexer';
 import {
@@ -10,6 +11,8 @@ import {
 } from './daDich/emitters';
 import { parseVietnameseCore, phatHienKieuKhoiLenh } from './daDich/parser';
 import { chuyenHtmlCss } from './htmlCssTranspiler';
+import { layBanDoAnhXaPack, tachDanhSachPackTuMa } from '../packs/packRegistry';
+import type { LearningPackId } from '../packs/schema';
 import type { IdentifierMode, KeywordMapping, TargetLang, VietnameseDictionary } from '../types';
 import type { LineMapEntry, TranspileResult } from './types';
 
@@ -27,6 +30,15 @@ function buildLookupMap(lang: 'javascript' | 'python'): Map<string, string> {
 
 const JS_MAP = buildLookupMap('javascript');
 const PY_MAP = buildLookupMap('python');
+// TypeScript kế thừa toàn bộ ánh xạ từ JS (kể cả console.log, bí danh tương thích ngược)
+// rồi bổ sung thêm các từ khóa đặc trưng từ profiles/typescript.json
+const TS_MAP = new Map<string, string>(JS_MAP);
+for (const entry of (typescriptProfileRaw as { keywords: Array<{ orig: string; vi: string }> }).keywords) {
+  const key = entry.vi.normalize('NFC');
+  if (!TS_MAP.has(key)) {
+    TS_MAP.set(key, entry.orig);
+  }
+}
 
 export function layDanhSachTuDien(lang: 'javascript' | 'python'): KeywordMapping[] {
   const entries = dictionary[lang].keywords;
@@ -59,11 +71,17 @@ interface CoreTranspileStats {
 
 function transpileTokens(
   source: string,
-  mode: 'javascript' | 'python',
-  identifierMode: IdentifierMode
+  mode: 'javascript' | 'typescript' | 'python',
+  identifierMode: IdentifierMode,
+  extraPackIds: readonly LearningPackId[] = []
 ): CoreTranspileStats {
-  const tokens = tokenize(source, mode);
-  const lookup = mode === 'javascript' ? JS_MAP : PY_MAP;
+  const isJsLike = mode === 'javascript' || mode === 'typescript';
+  const tokens = tokenize(source, mode === 'python' ? 'python' : 'javascript');
+  const lookup = mode === 'javascript' ? JS_MAP : mode === 'typescript' ? TS_MAP : PY_MAP;
+  const activePackIds = isJsLike
+    ? Array.from(new Set([...extraPackIds, ...tachDanhSachPackTuMa(source)]))
+    : [];
+  const packMap = activePackIds.length > 0 ? layBanDoAnhXaPack(activePackIds, 'to-orig') : null;
 
   let replacedKeywords = 0;
   let normalizedIdentifiers = 0;
@@ -86,14 +104,20 @@ function transpileTokens(
     if (token.type === 'identifier') {
       const normalizedKey = token.value.normalize('NFC');
       const isPropertyAccess = prevSignificant === '.';
-      const nextSignificant = mode === 'javascript' ? timTokenKeTiep(idx) : null;
+      const nextSignificant = isJsLike ? timTokenKeTiep(idx) : null;
       const isObjectKey =
-        mode === 'javascript' &&
+        isJsLike &&
         nextSignificant === ':' &&
         (prevSignificant === '{' || prevSignificant === ',');
 
       // Không thay thế từ khóa sau dấu chấm hoặc ở vị trí tên khóa trong object literal
-      const mapped = !isPropertyAccess && !isObjectKey ? lookup.get(normalizedKey) : undefined;
+      const coreMapped = !isPropertyAccess && !isObjectKey ? lookup.get(normalizedKey) : undefined;
+      const mapped =
+        coreMapped !== undefined
+          ? coreMapped
+          : !isPropertyAccess && !isObjectKey && packMap
+            ? packMap.get(normalizedKey)
+            : undefined;
 
       if (mapped !== undefined) {
         output += mapped;
@@ -130,6 +154,7 @@ function transpileHtmlWithScripts(
 ): CoreTranspileStats {
   const webPass = chuyenHtmlCss(source, 'to-orig');
   const htmlWithStandardTags = webPass.code;
+  const htmlPacks = tachDanhSachPackTuMa(source);
   let replacedKeywords = webPass.replacedCount;
   let normalizedIdentifiers = 0;
 
@@ -141,7 +166,7 @@ function transpileHtmlWithScripts(
   let match: RegExpExecArray | null;
   while ((match = scriptRegex.exec(htmlWithStandardTags)) !== null) {
     const beforeHtml = htmlWithStandardTags.slice(lastIndex, match.index);
-    result += transpileInlineEventHandlers(beforeHtml, identifierMode, (stats) => {
+    result += transpileInlineEventHandlers(beforeHtml, identifierMode, htmlPacks, (stats) => {
       replacedKeywords += stats.replacedKeywords;
       normalizedIdentifiers += stats.normalizedIdentifiers;
     });
@@ -154,7 +179,7 @@ function transpileHtmlWithScripts(
     if (/\bsrc\s*=/i.test(openTag) && scriptBody.trim().length === 0) {
       result += openTag + scriptBody + closeTag;
     } else {
-      const converted = transpileTokens(scriptBody, 'javascript', identifierMode);
+      const converted = transpileTokens(scriptBody, 'javascript', identifierMode, htmlPacks);
       replacedKeywords += converted.replacedKeywords;
       normalizedIdentifiers += converted.normalizedIdentifiers;
       result += openTag + converted.code + closeTag;
@@ -164,7 +189,7 @@ function transpileHtmlWithScripts(
   }
 
   const tailHtml = htmlWithStandardTags.slice(lastIndex);
-  result += transpileInlineEventHandlers(tailHtml, identifierMode, (stats) => {
+  result += transpileInlineEventHandlers(tailHtml, identifierMode, htmlPacks, (stats) => {
     replacedKeywords += stats.replacedKeywords;
     normalizedIdentifiers += stats.normalizedIdentifiers;
   });
@@ -183,12 +208,13 @@ function transpileHtmlWithScripts(
 function transpileInlineEventHandlers(
   htmlChunk: string,
   identifierMode: IdentifierMode,
+  extraPackIds: readonly LearningPackId[],
   onStats: (stats: { replacedKeywords: number; normalizedIdentifiers: number }) => void
 ): string {
   return htmlChunk.replace(
     /(\bon[a-z]+\s*=\s*)(["'])([\s\S]*?)\2/gi,
     (_full, prefix: string, quote: string, jsExpr: string) => {
-      const converted = transpileTokens(jsExpr, 'javascript', identifierMode);
+      const converted = transpileTokens(jsExpr, 'javascript', identifierMode, extraPackIds);
       onStats({
         replacedKeywords: converted.replacedKeywords,
         normalizedIdentifiers: converted.normalizedIdentifiers,
@@ -285,8 +311,8 @@ export function transpileVietnamese(
     };
   }
 
-  // Chuyển chéo Python (thụt lề) -> JavaScript chạy được trong iframe sandbox!
-  if (targetLang === 'javascript' && style === 'indent') {
+  // Chuyển chéo Python (thụt lề) -> JavaScript / TypeScript chạy được trong iframe sandbox!
+  if ((targetLang === 'javascript' || targetLang === 'typescript') && style === 'indent') {
     const parsed = parseVietnameseCore(source);
     const emitted = emitJavaScriptFromAst(parsed.body, identifierMode, parsed.warnings);
     return {
@@ -319,6 +345,9 @@ export function suyLuanNgonNguTuTenFile(fileName: string): TargetLang {
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.py.vn') || lower.endsWith('.py')) return 'python';
   if (lower.endsWith('.html.vn') || lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
+  if (lower.endsWith('.ts.vn') || lower.endsWith('.tsx.vn') || lower.endsWith('.ts') || lower.endsWith('.tsx')) {
+    return 'typescript';
+  }
   if (lower.endsWith('.rs.vn') || lower.endsWith('.rs')) return 'rust';
   if (lower.endsWith('.cpp.vn') || lower.endsWith('.cpp') || lower.endsWith('.cc') || lower.endsWith('.cxx')) return 'cpp';
   if (lower.endsWith('.c.vn') || lower.endsWith('.c')) return 'c';

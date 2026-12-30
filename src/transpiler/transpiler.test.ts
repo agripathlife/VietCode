@@ -209,3 +209,34 @@ test('Từ điển vi.json bản 1.1.0 đồng bộ 100% với web.json và pyth
   assert.ok(pyOut.includes('return lambda x: x + 1'));
 });
 
+test('Transpiler TypeScript hỗ trợ .ts.vn ở cả 2 chế độ Không dấu và Giữ Unicode', () => {
+  assert.equal(suyLuanNgonNguTuTenFile('ung_dung.ts.vn'), 'typescript');
+  assert.equal(suyLuanNgonNguTuTenFile('giao_dien.tsx.vn'), 'typescript');
+
+  const src = [
+    'giao_diện HọcViên {',
+    '  chỉ_đọc id: kiểu_số;',
+    '  tên: kiểu_chuỗi;',
+    '}',
+    'hằng mẫu: HọcViên = { id: 1, tên: "Minh" } thỏa_mãn HọcViên;',
+    'hàm kiểm_tra(v: chưa_rõ): v là_kiểu kiểu_chuỗi {',
+    '  trả_về kiểu_của v === "string";',
+    '}',
+    'in_ra(mẫu.tên, kiểm_tra(mẫu.tên));',
+  ].join('\n');
+
+  const khongDau = transpileVietnamese(src, 'typescript', 'khong_dau');
+  assert.equal(khongDau.code.split('\n').length, src.split('\n').length);
+  assert.ok(khongDau.code.includes('interface HocVien {'));
+  assert.ok(khongDau.code.includes('readonly id: number;'));
+  assert.ok(khongDau.code.includes('const mau: HocVien = { id: 1, ten: "Minh" } satisfies HocVien;'));
+  assert.ok(khongDau.code.includes('function kiem_tra(v: unknown): v is string {'));
+  assert.ok(khongDau.code.includes('return typeof v === "string";'));
+  assert.ok(khongDau.code.includes('console.log(mau.ten, kiem_tra(mau.ten));'));
+
+  const unicode = transpileVietnamese(src, 'typescript', 'giu_unicode');
+  assert.ok(unicode.code.includes('interface HọcViên {'));
+  assert.ok(unicode.code.includes('const mẫu: HọcViên = { id: 1, tên: "Minh" } satisfies HọcViên;'));
+  assert.ok(unicode.code.includes('console.log(mẫu.tên, kiểm_tra(mẫu.tên));'));
+});
+

@@ -42,6 +42,7 @@ interface PreviewPaneProps {
   inspectHover?: boolean;
   outlineAll?: boolean;
   hoveredLine?: number | null;
+  isLinkedHtmlPreview?: boolean;
   iframeRef?: React.RefObject<HTMLIFrameElement | null>;
   onToggleInspectHover?: () => void;
   onToggleOutlineAll?: () => void;
@@ -52,6 +53,7 @@ interface PreviewPaneProps {
 
 function monacoLangForTarget(lang: TargetLang): string {
   if (lang === 'python') return 'python';
+  if (lang === 'typescript') return 'typescript';
   if (lang === 'html') return 'html';
   if (lang === 'rust') return 'rust';
   if (lang === 'c') return 'c';
@@ -60,7 +62,8 @@ function monacoLangForTarget(lang: TargetLang): string {
 }
 
 function tenFileDichMau(activeFileName: string, targetLang: TargetLang): string {
-  const base = activeFileName.replace(/(\.(py|html|rs|cpp|c))?\.vn$/i, '') || 'chuong_trinh';
+  const base = activeFileName.replace(/(\.(py|html|tsx?|rs|cpp|c))?\.vn$/i, '') || 'chuong_trinh';
+  if (targetLang === 'typescript') return `${base}.ts`;
   if (targetLang === 'rust') return `${base}.rs`;
   if (targetLang === 'c') return `${base}.c`;
   if (targetLang === 'cpp') return `${base}.cpp`;
@@ -90,6 +93,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
   inspectHover = true,
   outlineAll = false,
   hoveredLine = null,
+  isLinkedHtmlPreview = false,
   iframeRef,
   onToggleInspectHover,
   onToggleOutlineAll,
@@ -188,16 +192,19 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
         <div className="flex items-center gap-1.5 text-xs font-medium text-gray-200">
           <Eye className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
           <span>{mode === 'preview' ? 'Live Preview' : codeTabLabel}</span>
-          {mode === 'preview' && targetLang === 'html' && !isExternalRuntime && hasRunOnce && (
-            <span
-              data-testid="live-reload-indicator"
-              title="Live Reload đang bật: tự động cập nhật sau 500ms khi dừng gõ (bấm Dừng để tạm ngắt)"
-              className="ml-1 inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-emerald-300"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-              <span>Live</span>
-            </span>
-          )}
+          {mode === 'preview' &&
+            (targetLang === 'html' || isLinkedHtmlPreview) &&
+            !isExternalRuntime &&
+            hasRunOnce && (
+              <span
+                data-testid="live-reload-indicator"
+                title="Live Reload đang bật: tự động cập nhật sau 500ms khi dừng gõ (bấm Dừng để tạm ngắt)"
+                className="ml-1 inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-emerald-300"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                <span>Live</span>
+              </span>
+            )}
           {mode === 'code' && (
             <span className="text-[11px] font-normal tabular-nums text-gray-500">
               {isUniversalFile
@@ -303,7 +310,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
             srcDoc={srcDoc}
             data-testid="preview-iframe"
             className={`h-full w-full border-0 ${mode === 'preview' ? 'block' : 'hidden'} ${
-              targetLang === 'html' ? 'bg-white' : 'bg-[#14151a]'
+              targetLang === 'html' || isLinkedHtmlPreview ? 'bg-white' : 'bg-[#14151a]'
             }`}
           />
         )}

@@ -52,6 +52,7 @@ interface EditorPaneProps {
 
 function monacoLangForTarget(lang: TargetLang): string {
   if (lang === 'python') return 'python';
+  if (lang === 'typescript') return 'typescript';
   if (lang === 'html') return 'html';
   if (lang === 'rust') return 'rust';
   if (lang === 'c') return 'c';

@@ -1,4 +1,5 @@
 import webProfileRaw from './profiles/web.json';
+import typescriptProfileRaw from './profiles/typescript.json';
 import pythonProfileRaw from './profiles/python.json';
 import rustProfileRaw from './profiles/rust.json';
 import cProfileRaw from './profiles/c.json';
@@ -9,9 +10,12 @@ import shellProfileRaw from './profiles/shell.json';
 import kotlinProfileRaw from './profiles/kotlin.json';
 import type { UniversalLang } from '../../types';
 import { chuyenHtmlCss, chuyenKhoiCss } from '../htmlCssTranspiler';
+import { layBanDoAnhXaPack, tachDanhSachPackTuMa } from '../../packs/packRegistry';
+import type { LearningPackId } from '../../packs/schema';
 import type { LanguageProfile, UniversalToken, UniversalTransformResult } from './schema';
 
 const WEB_PROFILE = webProfileRaw as LanguageProfile;
+const TYPESCRIPT_EXT_PROFILE = typescriptProfileRaw as LanguageProfile;
 const PYTHON_PROFILE = pythonProfileRaw as LanguageProfile;
 const RUST_PROFILE = rustProfileRaw as LanguageProfile;
 const C_PROFILE = cProfileRaw as LanguageProfile;
@@ -21,16 +25,18 @@ const GO_PROFILE = goProfileRaw as LanguageProfile;
 const SHELL_PROFILE = shellProfileRaw as LanguageProfile;
 const KOTLIN_PROFILE = kotlinProfileRaw as LanguageProfile;
 
-// TypeScript dùng chung bảng từ khóa với Web (JS/TS) và chỉ khác metadata
+// TypeScript kế thừa toàn bộ từ khóa từ web.json và bổ sung các từ khóa/kiểu tiện ích đặc trưng của TS
 const TS_PROFILE: LanguageProfile = {
   ...WEB_PROFILE,
+  ...TYPESCRIPT_EXT_PROFILE,
   id: 'typescript',
   label: 'TypeScript',
   shortLabel: 'TS',
   extensions: ['.ts', '.tsx'],
   monacoLanguage: 'typescript',
-  runCommandHint: 'npx tsx {file}  (hoặc biên dịch bằng tsc)',
-  runtime: 'external',
+  commentStyle: 'c',
+  runtime: 'iframe-js',
+  keywords: [...WEB_PROFILE.keywords, ...TYPESCRIPT_EXT_PROFILE.keywords],
 };
 
 const HTML_PROFILE: LanguageProfile = {
@@ -57,6 +63,7 @@ const CSS_PROFILE: LanguageProfile = {
 
 export const DANH_SACH_PROFILE: LanguageProfile[] = [
   WEB_PROFILE,
+  TS_PROFILE,
   PYTHON_PROFILE,
   RUST_PROFILE,
   C_PROFILE,
@@ -428,11 +435,17 @@ export function tokenizeUniversal(source: string, lang: UniversalLang): Universa
 function transformCodeTokens(
   source: string,
   lang: UniversalLang,
-  direction: 'to-vi' | 'to-orig'
+  direction: 'to-vi' | 'to-orig',
+  extraPackIds: readonly LearningPackId[] = []
 ): { code: string; replacedCount: number } {
   const tokens = tokenizeUniversal(source, lang);
   const lookup = layBangTraCuu(lang);
   const map = direction === 'to-vi' ? lookup.toVi : lookup.toOrig;
+  const activePackIds =
+    lang === 'javascript' || lang === 'typescript'
+      ? Array.from(new Set([...extraPackIds, ...tachDanhSachPackTuMa(source)]))
+      : [];
+  const packMap = activePackIds.length > 0 ? layBanDoAnhXaPack(activePackIds, direction) : null;
 
   let output = '';
   let replacedCount = 0;
@@ -463,12 +476,18 @@ function transformCodeTokens(
       // (riêng macro Rust println! hay std::cout có '!' / '::' nên vẫn được dịch chính xác 1-1!)
       // Với SQL khi đọc sang tiếng Việt, hỗ trợ cả từ khóa viết thường lẫn viết hoa (như SELECT / select).
       const direct = !isPropertyAccess && !isObjectKey ? map.get(key) : undefined;
+      const fromPack =
+        direct === undefined && !isPropertyAccess && !isObjectKey && packMap
+          ? packMap.get(key)
+          : undefined;
       const mapped =
         direct !== undefined
           ? direct
-          : !isPropertyAccess && !isObjectKey && lang === 'sql' && direction === 'to-vi'
-            ? map.get(key.toUpperCase())
-            : undefined;
+          : fromPack !== undefined
+            ? fromPack
+            : !isPropertyAccess && !isObjectKey && lang === 'sql' && direction === 'to-vi'
+              ? map.get(key.toUpperCase())
+              : undefined;
       if (mapped !== undefined) {
         output += mapped;
         replacedCount += 1;
@@ -493,6 +512,7 @@ function transformHtmlUniversal(
 ): { code: string; replacedCount: number } {
   const webPass = chuyenHtmlCss(source, direction);
   const working = webPass.code;
+  const htmlPacks = tachDanhSachPackTuMa(source);
   let replacedCount = webPass.replacedCount;
   const scriptRegex = /(<(?:script|mã_lệnh)\b[^>]*>)([\s\S]*?)(<\/(?:script|mã_lệnh)>)/gi;
   let result = '';
@@ -507,7 +527,7 @@ function transformHtmlUniversal(
     if (/\b(?:src|nguồn)\s*=/i.test(openTag) && body.trim().length === 0) {
       result += openTag + body + closeTag;
     } else {
-      const converted = transformCodeTokens(body, 'javascript', direction);
+      const converted = transformCodeTokens(body, 'javascript', direction, htmlPacks);
       replacedCount += converted.replacedCount;
       result += openTag + converted.code + closeTag;
     }

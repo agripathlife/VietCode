@@ -206,6 +206,7 @@ export async function taiCayThuMucGitHub(repoInfo: ParsedGitHubRepo): Promise<Lo
 
 function mapTargetLang(lang: UniversalLang): TargetLang {
   if (lang === 'python') return 'python';
+  if (lang === 'typescript') return 'typescript';
   if (lang === 'html' || lang === 'css') return 'html';
   return 'javascript';
 }

@@ -1,0 +1,743 @@
+{
+  "id": "three",
+  "label": "Three.js (Đồ họa 3D WebGL)",
+  "shortLabel": "Three.js",
+  "description": "Thư viện dựng cảnh 3D WebGL chuyên nghiệp (kèm OrbitControls và RoomEnvironment), nạp cục bộ offline từ bộ đệm.",
+  "isVisual": true,
+  "isLazyLib": true,
+  "libPath": "./libs/three.bundle.js",
+  "keywords": [
+    {
+      "orig": "THREE",
+      "vi": "Đồ_Họa_3D",
+      "group": "Nhân Three.js",
+      "note": "Không gian tên chính chứa toàn bộ lớp hình học, vật liệu, ánh sáng và renderer của Three.js (đã tích hợp sẵn OrbitControls và RoomEnvironment).",
+      "exampleOrig": "const scene = new THREE.Scene();",
+      "exampleVi": "hằng canh = tạo_mới Đồ_Họa_3D.Scene();"
+    },
+    {
+      "orig": "Scene",
+      "vi": "Khung_Cảnh_3D",
+      "group": "Khởi tạo",
+      "note": "Khung cảnh gốc chứa toàn bộ vật thể 3D, đèn chiếu sáng và môi trường phản chiếu.",
+      "exampleOrig": "const scene = new THREE.Scene();",
+      "exampleVi": "hằng canh = tạo_mới Đồ_Họa_3D.Scene();"
+    },
+    {
+      "orig": "PerspectiveCamera",
+      "vi": "Máy_Quay_Phối_Cảnh",
+      "group": "Khởi tạo",
+      "note": "Camera phối cảnh mô phỏng mắt người (vật xa nhỏ, vật gần lớn).",
+      "exampleOrig": "const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);",
+      "exampleVi": "hằng camera = tạo_mới Đồ_Họa_3D.PerspectiveCamera(45, w / h, 0.1, 100);"
+    },
+    {
+      "orig": "WebGLRenderer",
+      "vi": "Bộ_Kết_Xuất_WebGL",
+      "group": "Khởi tạo",
+      "note": "Bộ kết xuất đồ họa 3D lên thẻ <canvas> thông qua WebGL.",
+      "exampleOrig": "const renderer = new THREE.WebGLRenderer({ antialias: true });",
+      "exampleVi": "hằng renderer = tạo_mới Đồ_Họa_3D.WebGLRenderer({ antialias: true });"
+    },
+    {
+      "orig": "Group",
+      "vi": "Nhóm_3D",
+      "group": "Cấu trúc",
+      "note": "Nhóm nhiều bộ phận con thành một mô hình 3D tổng hợp (di chuyển/xoay chung quanh 1 tâm).",
+      "exampleOrig": "const model = new THREE.Group();",
+      "exampleVi": "hằng moHinh = tạo_mới Đồ_Họa_3D.Group();"
+    },
+    {
+      "orig": "Mesh",
+      "vi": "Khối_Hình_3D",
+      "group": "Cấu trúc",
+      "note": "Đối tượng 3D hiển thị được, kết hợp từ Hình học (Geometry) và Vật liệu (Material).",
+      "exampleOrig": "const mesh = new THREE.Mesh(geo, mat);",
+      "exampleVi": "hằng khoi = tạo_mới Đồ_Họa_3D.Mesh(geo, mat);"
+    },
+    {
+      "orig": "BoxGeometry",
+      "vi": "Khối_Hộp",
+      "group": "Hình học",
+      "note": "Hình học hộp chữ nhật với kích thước (rộng, cao, sâu).",
+      "exampleOrig": "new THREE.BoxGeometry(1, 1, 1)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.BoxGeometry(1, 1, 1)"
+    },
+    {
+      "orig": "SphereGeometry",
+      "vi": "Khối_Cầu",
+      "group": "Hình học",
+      "note": "Hình cầu (bán kính, số phân đoạn ngang, số phân đoạn dọc).",
+      "exampleOrig": "new THREE.SphereGeometry(0.8, 32, 24)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.SphereGeometry(0.8, 32, 24)"
+    },
+    {
+      "orig": "CylinderGeometry",
+      "vi": "Khối_Trụ",
+      "group": "Hình học",
+      "note": "Hình trụ tròn hoặc hình chóp cụt (bán kính trên, bán kính dưới, chiều cao).",
+      "exampleOrig": "new THREE.CylinderGeometry(0.5, 0.7, 1.2, 32)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.CylinderGeometry(0.5, 0.7, 1.2, 32)"
+    },
+    {
+      "orig": "TorusGeometry",
+      "vi": "Khối_Vòng_Xuyến",
+      "group": "Hình học",
+      "note": "Hình vòng nhẫn / bánh vòng (bán kính lớn, bán kính ống, độ mịn).",
+      "exampleOrig": "new THREE.TorusGeometry(1.6, 0.08, 16, 64)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.TorusGeometry(1.6, 0.08, 16, 64)"
+    },
+    {
+      "orig": "IcosahedronGeometry",
+      "vi": "Khối_Pha_Lê",
+      "group": "Hình học",
+      "note": "Đa diện 20 mặt đều rất hợp làm tinh thể, lõi năng lượng hoặc hành tinh low-poly.",
+      "exampleOrig": "new THREE.IcosahedronGeometry(0.9, 1)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.IcosahedronGeometry(0.9, 1)"
+    },
+    {
+      "orig": "LatheGeometry",
+      "vi": "Khối_Tiện_Tròn",
+      "group": "Hình học",
+      "note": "Tạo khối tròn xoay (bình hoa, chân đế, quân cờ, cột trụ) từ danh sách điểm 2D.",
+      "exampleOrig": "new THREE.LatheGeometry(points, 32)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.LatheGeometry(points, 32)"
+    },
+    {
+      "orig": "MeshStandardMaterial",
+      "vi": "Vật_Liệu_Chuẩn",
+      "group": "Vật liệu PBR",
+      "note": "Vật liệu PBR phản xạ ánh sáng chân thực theo độ nhám (roughness) và độ kim loại (metalness).",
+      "exampleOrig": "new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.7 })",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.7 })"
+    },
+    {
+      "orig": "MeshBasicMaterial",
+      "vi": "Vật_Liệu_Cơ_Bản",
+      "group": "Vật liệu PBR",
+      "note": "Vật liệu không chịu ảnh hưởng của ánh sáng, thường dùng cho dây phát sáng hoặc debug.",
+      "exampleOrig": "new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true })",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true })"
+    },
+    {
+      "orig": "DirectionalLight",
+      "vi": "Đèn_Định_Hướng",
+      "group": "Ánh sáng",
+      "note": "Nguồn sáng song song như ánh nắng mặt trời, hỗ trợ đổ bóng mềm.",
+      "exampleOrig": "const sun = new THREE.DirectionalLight(0xffffff, 2.2);",
+      "exampleVi": "hằng den = tạo_mới Đồ_Họa_3D.DirectionalLight(0xffffff, 2.2);"
+    },
+    {
+      "orig": "HemisphereLight",
+      "vi": "Đèn_Bán_Cầu",
+      "group": "Ánh sáng",
+      "note": "Chiếu sáng dịu hai màu từ bầu trời xuống và từ mặt đất hắt lên.",
+      "exampleOrig": "new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.9)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.HemisphereLight(0xbae6fd, 0x1e293b, 0.9)"
+    },
+    {
+      "orig": "PointLight",
+      "vi": "Đèn_Điểm",
+      "group": "Ánh sáng",
+      "note": "Bóng đèn tỏa sáng đều ra mọi hướng từ một tọa độ.",
+      "exampleOrig": "new THREE.PointLight(0x38bdf8, 6, 15)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.PointLight(0x38bdf8, 6, 15)"
+    },
+    {
+      "orig": "AmbientLight",
+      "vi": "Đèn_Môi_Trường",
+      "group": "Ánh sáng",
+      "note": "Ánh sáng nền dịu nhẹ rọi đều khắp cảnh (giúp vùng bóng không đen kịt).",
+      "exampleOrig": "new THREE.AmbientLight(0xffffff, 0.35)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.AmbientLight(0xffffff, 0.35)"
+    },
+    {
+      "orig": "OrbitControls",
+      "vi": "Điều_Khiển_Quay",
+      "group": "Tương tác",
+      "note": "Cho phép người dùng kéo chuột xoay góc nhìn 3D và lăn chuột phóng to/thu nhỏ.",
+      "exampleOrig": "const controls = new THREE.OrbitControls(camera, renderer.domElement);",
+      "exampleVi": "hằng dk = tạo_mới Đồ_Họa_3D.OrbitControls(camera, renderer.domElement);"
+    },
+    {
+      "orig": "RoomEnvironment",
+      "vi": "Môi_Trường_Phòng",
+      "group": "Ánh sáng",
+      "note": "Tạo bản đồ phản chiếu studio để vật liệu kim loại và kính bóng đẹp mà không cần file ảnh ngoài.",
+      "exampleOrig": "pmrem.fromScene(new THREE.RoomEnvironment(), 0.04)",
+      "exampleVi": "pmrem.fromScene(tạo_mới Đồ_Họa_3D.RoomEnvironment(), 0.04)"
+    },
+    {
+      "orig": "PMREMGenerator",
+      "vi": "Bộ_Tạo_Phản_Xạ",
+      "group": "Ánh sáng",
+      "note": "Biến cảnh RoomEnvironment thành texture environment map chuẩn PBR cho vật liệu.",
+      "exampleOrig": "const pmrem = new THREE.PMREMGenerator(renderer);",
+      "exampleVi": "hằng pmrem = tạo_mới Đồ_Họa_3D.PMREMGenerator(renderer);"
+    },
+    {
+      "orig": "Vector2",
+      "vi": "Véc_Tơ_2D",
+      "group": "Toán học 3D",
+      "note": "Tọa độ 2 chiều (x, y) dùng để tạo biên dạng LatheGeometry hoặc vị trí chuột chuẩn hóa.",
+      "exampleOrig": "new THREE.Vector2(0.8, 0)",
+      "exampleVi": "tạo_mới Đồ_Họa_3D.Vector2(0.8, 0)"
+    },
+    {
+      "orig": "Color",
+      "vi": "Màu_3D",
+      "group": "Tiện ích",
+      "note": "Đối tượng màu sắc của Three.js (hỗ trợ hex, CSS, HSL).",
+      "exampleOrig": "scene.background = new THREE.Color(0x0b1120);",
+      "exampleVi": "canh.background = tạo_mới Đồ_Họa_3D.Color(0x0b1120);"
+    },
+    {
+      "orig": "Clock",
+      "vi": "Đồng_Hồ_3D",
+      "group": "Tiện ích",
+      "note": "Đo thời gian trôi qua giữa các khung hình (getDelta / getElapsedTime) để chuyển động mượt đều.",
+      "exampleOrig": "const clock = new THREE.Clock();",
+      "exampleVi": "hằng dongHo = tạo_mới Đồ_Họa_3D.Clock();"
+    },
+    {
+      "orig": "CircleGeometry",
+      "vi": "Hình_Tròn_3D",
+      "group": "Hình học",
+      "dottedOnly": true,
+      "note": "Mặt phẳng hình tròn 2D trong không gian 3D (thường xoay ngang làm sàn hoặc mặt đĩa).",
+      "exampleOrig": "new THREE.CircleGeometry(18, 64)",
+      "exampleVi": "mới Đồ_Họa_3D.CircleGeometry(18, 64)"
+    },
+    {
+      "orig": "FogExp2",
+      "vi": "Sương_Mù_Mũ",
+      "group": "Ánh sáng",
+      "dottedOnly": true,
+      "note": "Sương mù dày dần theo hàm mũ theo khoảng cách giúp chân trời hòa mượt vào màu nền.",
+      "exampleOrig": "scene.fog = new THREE.FogExp2(0x0b1120, 0.055);",
+      "exampleVi": "scene.fog = mới Đồ_Họa_3D.FogExp2(0x0b1120, 0.055);"
+    },
+    {
+      "orig": "SRGBColorSpace",
+      "vi": "Hệ_Màu_SRGB",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Chuẩn không gian màu đầu ra sRGB để màu sắc hiển thị chuẩn xác trên màn hình hiện đại.",
+      "exampleOrig": "renderer.outputColorSpace = THREE.SRGBColorSpace;",
+      "exampleVi": "renderer.outputColorSpace = Đồ_Họa_3D.SRGBColorSpace;"
+    },
+    {
+      "orig": "ACESFilmicToneMapping",
+      "vi": "Ánh_Xạ_Màu_ACES",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Thuật toán nén dải sáng điện ảnh giúp vùng sáng mạnh không bị cháy trắng gắt.",
+      "exampleOrig": "renderer.toneMapping = THREE.ACESFilmicToneMapping;",
+      "exampleVi": "renderer.toneMapping = Đồ_Họa_3D.ACESFilmicToneMapping;"
+    },
+    {
+      "orig": "PCFSoftShadowMap",
+      "vi": "Bóng_Mềm_PCF",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Chế độ lọc bóng đổ mềm mại, giảm răng cưa trên viền bóng của đèn.",
+      "exampleOrig": "renderer.shadowMap.type = THREE.PCFSoftShadowMap;",
+      "exampleVi": "renderer.shadowMap.type = Đồ_Họa_3D.PCFSoftShadowMap;"
+    },
+    {
+      "orig": "setSize",
+      "vi": "đặt_kích_thước_3D",
+      "group": "Khởi tạo",
+      "dottedOnly": true,
+      "note": "Đặt chiều rộng và chiều cao (pixel) cho khung vẽ WebGLRenderer.",
+      "exampleOrig": "renderer.setSize(W, H);",
+      "exampleVi": "renderer.setSize(W, H);"
+    },
+    {
+      "orig": "setPixelRatio",
+      "vi": "đặt_tỷ_lệ_điểm_ảnh",
+      "group": "Khởi tạo",
+      "dottedOnly": true,
+      "note": "Đặt độ sắc nét theo màn hình HiDPI/Retina (thường giới hạn tối đa 2 để giữ hiệu năng).",
+      "exampleOrig": "renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));",
+      "exampleVi": "renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));"
+    },
+    {
+      "orig": "outputColorSpace",
+      "vi": "không_gian_màu_ra",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Thuộc tính xác định hệ màu đầu ra của WebGLRenderer.",
+      "exampleOrig": "renderer.outputColorSpace = THREE.SRGBColorSpace;",
+      "exampleVi": "renderer.outputColorSpace = Đồ_Họa_3D.SRGBColorSpace;"
+    },
+    {
+      "orig": "toneMapping",
+      "vi": "ánh_xạ_tông_màu",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Chế độ chuyển đổi ánh sáng HDR về màn hình thường (vd: ACESFilmicToneMapping).",
+      "exampleOrig": "renderer.toneMapping = THREE.ACESFilmicToneMapping;",
+      "exampleVi": "renderer.toneMapping = Đồ_Họa_3D.ACESFilmicToneMapping;"
+    },
+    {
+      "orig": "toneMappingExposure",
+      "vi": "độ_phơi_sáng_3D",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Độ sáng tổng thể của khung hình sau khi áp dụng toneMapping (mặc định 1.0).",
+      "exampleOrig": "renderer.toneMappingExposure = 1.1;",
+      "exampleVi": "renderer.toneMappingExposure = 1.1;"
+    },
+    {
+      "orig": "shadowMap",
+      "vi": "bản_đồ_bóng",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Nhóm cấu hình đổ bóng thời gian thực của renderer (enabled, type).",
+      "exampleOrig": "renderer.shadowMap.enabled = true;",
+      "exampleVi": "renderer.shadowMap.enabled = đúng;"
+    },
+    {
+      "orig": "domElement",
+      "vi": "phần_tử_khung_vẽ",
+      "group": "Khởi tạo",
+      "dottedOnly": true,
+      "note": "Thẻ <canvas> thật do WebGLRenderer tạo ra để gắn vào trang web và nhận sự kiện chuột.",
+      "exampleOrig": "stage.appendChild(renderer.domElement);",
+      "exampleVi": "stage.appendChild(renderer.domElement);"
+    },
+    {
+      "orig": "background",
+      "vi": "màu_nền_cảnh",
+      "group": "Cấu trúc",
+      "dottedOnly": true,
+      "note": "Màu nền hoặc ảnh trời bao quanh toàn bộ khung cảnh Three.js.",
+      "exampleOrig": "scene.background = new THREE.Color(0x0b1120);",
+      "exampleVi": "scene.background = mới Đồ_Họa_3D.Color(0x0b1120);"
+    },
+    {
+      "orig": "fog",
+      "vi": "sương_mù_3D",
+      "group": "Ánh sáng",
+      "dottedOnly": true,
+      "note": "Hiệu ứng sương mù phủ lên các vật thể xa trong scene.",
+      "exampleOrig": "scene.fog = new THREE.FogExp2(0x0b1120, 0.055);",
+      "exampleVi": "scene.fog = mới Đồ_Họa_3D.FogExp2(0x0b1120, 0.055);"
+    },
+    {
+      "orig": "environment",
+      "vi": "môi_trường_ánh_sáng",
+      "group": "Ánh sáng",
+      "dottedOnly": true,
+      "note": "Bản đồ phản chiếu chung của cảnh giúp vật liệu kim loại và kính bóng tự nhiên.",
+      "exampleOrig": "scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;",
+      "exampleVi": "scene.environment = pmrem.fromScene(mới Đồ_Họa_3D.RoomEnvironment(), 0.04).texture;"
+    },
+    {
+      "orig": "fromScene",
+      "vi": "tạo_từ_cảnh_3D",
+      "group": "Ánh sáng",
+      "dottedOnly": true,
+      "note": "Dựng texture phản chiếu PBR từ một scene ánh sáng (thường là RoomEnvironment).",
+      "exampleOrig": "pmrem.fromScene(new THREE.RoomEnvironment(), 0.04)",
+      "exampleVi": "pmrem.fromScene(mới Đồ_Họa_3D.RoomEnvironment(), 0.04)"
+    },
+    {
+      "orig": "dispose",
+      "vi": "giải_phóng_3D",
+      "group": "Tiện ích",
+      "dottedOnly": true,
+      "note": "Giải phóng bộ nhớ GPU khi không còn dùng tới geometry, material, controls hoặc renderer.",
+      "exampleOrig": "pmrem.dispose();",
+      "exampleVi": "pmrem.dispose();"
+    },
+    {
+      "orig": "position",
+      "vi": "tọa_độ_3D",
+      "group": "Cấu trúc",
+      "dottedOnly": true,
+      "note": "Vị trí (x, y, z) của vật thể, đèn hoặc camera trong không gian 3D.",
+      "exampleOrig": "camera.position.set(0, 2.8, 6.2);",
+      "exampleVi": "camera.position.set(0, 2.8, 6.2);"
+    },
+    {
+      "orig": "rotation",
+      "vi": "góc_xoay_3D",
+      "group": "Cấu trúc",
+      "dottedOnly": true,
+      "note": "Góc xoay (theo radian) quanh các trục x, y, z của vật thể 3D.",
+      "exampleOrig": "crystal.rotation.y += dt * 0.7;",
+      "exampleVi": "crystal.rotation.y += dt * 0.7;"
+    },
+    {
+      "orig": "enableDamping",
+      "vi": "bật_quán_tính_xoay",
+      "group": "Tương tác",
+      "dottedOnly": true,
+      "note": "Làm chuyển động kéo xoay camera có quán tính mượt khi thả tay (cần gọi controls.update() mỗi khung).",
+      "exampleOrig": "controls.enableDamping = true;",
+      "exampleVi": "controls.enableDamping = đúng;"
+    },
+    {
+      "orig": "dampingFactor",
+      "vi": "hệ_số_giảm_chấn",
+      "group": "Tương tác",
+      "dottedOnly": true,
+      "note": "Độ mượt/hãm quán tính của OrbitControls (càng nhỏ càng trôi lâu, thường 0.05–0.08).",
+      "exampleOrig": "controls.dampingFactor = 0.06;",
+      "exampleVi": "controls.dampingFactor = 0.06;"
+    },
+    {
+      "orig": "minDistance",
+      "vi": "khoảng_cách_gần_nhất",
+      "group": "Tương tác",
+      "dottedOnly": true,
+      "note": "Giới hạn không cho người dùng lăn chuột zoom camera sát vào xuyên mô hình.",
+      "exampleOrig": "controls.minDistance = 2.8;",
+      "exampleVi": "controls.minDistance = 2.8;"
+    },
+    {
+      "orig": "maxDistance",
+      "vi": "khoảng_cách_xa_nhất",
+      "group": "Tương tác",
+      "dottedOnly": true,
+      "note": "Giới hạn không cho camera zoom ra quá xa khỏi khung cảnh.",
+      "exampleOrig": "controls.maxDistance = 12;",
+      "exampleVi": "controls.maxDistance = 12;"
+    },
+    {
+      "orig": "update",
+      "vi": "cập_nhật_điều_khiển",
+      "group": "Tương tác",
+      "dottedOnly": true,
+      "note": "Cập nhật vị trí camera của OrbitControls theo thao tác kéo/lăn chuột và quán tính.",
+      "exampleOrig": "controls.update();",
+      "exampleVi": "controls.update();"
+    },
+    {
+      "orig": "castShadow",
+      "vi": "tạo_bóng_đổ",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Cho phép đèn chiếu bóng hoặc vật thể đổ bóng xuống các bề mặt bên dưới.",
+      "exampleOrig": "sun.castShadow = true;",
+      "exampleVi": "sun.castShadow = đúng;"
+    },
+    {
+      "orig": "receiveShadow",
+      "vi": "nhận_bóng_đổ",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Cho phép bề mặt (như sàn nhà, bệ đá) hiển thị bóng của vật khác chiếu lên.",
+      "exampleOrig": "floor.receiveShadow = true;",
+      "exampleVi": "floor.receiveShadow = đúng;"
+    },
+    {
+      "orig": "intensity",
+      "vi": "cường_độ_sáng",
+      "group": "Ánh sáng",
+      "dottedOnly": true,
+      "note": "Độ mạnh/yếu của nguồn sáng (DirectionalLight, PointLight, HemisphereLight).",
+      "exampleOrig": "sun.intensity = 2.4;",
+      "exampleVi": "sun.intensity = 2.4;"
+    },
+    {
+      "orig": "setHex",
+      "vi": "đặt_màu_hex",
+      "group": "Tiện ích",
+      "dottedOnly": true,
+      "note": "Đổi màu của vật liệu, đèn hoặc sương mù bằng mã hex dạng 0x38bdf8.",
+      "exampleOrig": "coreLight.color.setHex(0x38bdf8);",
+      "exampleVi": "coreLight.color.setHex(0x38bdf8);"
+    },
+    {
+      "orig": "getDelta",
+      "vi": "lấy_thời_gian_khung",
+      "group": "Tiện ích",
+      "dottedOnly": true,
+      "note": "Lấy số giây trôi qua từ khung hình trước giúp tốc độ chuyển động đồng đều trên mọi màn hình.",
+      "exampleOrig": "const dt = clock.getDelta();",
+      "exampleVi": "hằng dt = clock.getDelta();"
+    },
+    {
+      "orig": "render",
+      "vi": "kết_xuất_khung_3D",
+      "group": "Khởi tạo",
+      "dottedOnly": true,
+      "note": "Vẽ 1 khung hình của scene nhìn từ camera lên thẻ <canvas> WebGL.",
+      "exampleOrig": "renderer.render(scene, camera);",
+      "exampleVi": "renderer.render(scene, camera);"
+    },
+    {
+      "orig": "add",
+      "vi": "thêm_vào_cảnh",
+      "group": "Cấu trúc",
+      "dottedOnly": true,
+      "note": "Gắn một vật thể con, đèn hoặc nhóm 3D vào scene hoặc Group cha.",
+      "exampleOrig": "scene.add(orrery);",
+      "exampleVi": "scene.add(orrery);"
+    },
+    {
+      "orig": "color",
+      "vi": "màu_sắc_3D",
+      "group": "Tiện ích",
+      "dottedOnly": true,
+      "note": "Thuộc tính màu của vật liệu, đèn hoặc sương mù Three.js.",
+      "exampleOrig": "crystalMat.color.setHex(0x38bdf8);",
+      "exampleVi": "crystalMat.color.setHex(0x38bdf8);"
+    },
+    {
+      "orig": "enabled",
+      "vi": "bật_bóng_đổ",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Bật hoặc tắt tính năng đổ bóng thời gian thực trên renderer.shadowMap (hoặc trên OrbitControls).",
+      "exampleOrig": "renderer.shadowMap.enabled = true;",
+      "exampleVi": "renderer.shadowMap.enabled = đúng;"
+    },
+    {
+      "orig": "texture",
+      "vi": "ảnh_bề_mặt_3D",
+      "group": "Ánh sáng",
+      "dottedOnly": true,
+      "note": "Dữ liệu ảnh/bản đồ phản chiếu kết xuất ra từ PMREMGenerator.fromScene(...) để gán cho scene.environment.",
+      "exampleOrig": "scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;",
+      "exampleVi": "scene.environment = pmrem.fromScene(mới Đồ_Họa_3D.RoomEnvironment(), 0.04).texture;"
+    },
+    {
+      "orig": "shadow",
+      "vi": "cấu_hình_bóng",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Đối tượng thiết lập bóng đổ của đèn (kích thước mapSize, vùng chiếu camera bóng, độ lệch bias).",
+      "exampleOrig": "sun.shadow.mapSize.set(1024, 1024);",
+      "exampleVi": "sun.shadow.mapSize.set(1024, 1024);"
+    },
+    {
+      "orig": "mapSize",
+      "vi": "độ_phân_giải_bóng",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Kích thước texture bóng đổ (vd: 1024×1024 hoặc 2048×2048); số lớn bóng mịn hơn nhưng tốn GPU hơn.",
+      "exampleOrig": "sun.shadow.mapSize.set(1024, 1024);",
+      "exampleVi": "sun.shadow.mapSize.set(1024, 1024);"
+    },
+    {
+      "orig": "emissive",
+      "vi": "màu_tự_phát_sáng",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Màu vật liệu tự phát sáng dù không có đèn rọi trực tiếp (thường dùng cho tinh thể, màn hình, đèn neon).",
+      "exampleOrig": "emissive: 0x0284c7",
+      "exampleVi": "emissive: 0x0284c7"
+    },
+    {
+      "orig": "emissiveIntensity",
+      "vi": "độ_tự_phát_sáng",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Cường độ phát sáng riêng của màu emissive (0 = tắt, 0.5–1.5 = rực rõ).",
+      "exampleOrig": "emissiveIntensity: 0.65",
+      "exampleVi": "emissiveIntensity: 0.65"
+    },
+    {
+      "orig": "roughness",
+      "vi": "độ_nhám_bề_mặt",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Độ nhám bề mặt PBR từ 0 (bóng gương) đến 1 (nhám lì như đá hoặc vải).",
+      "exampleOrig": "roughness: 0.26",
+      "exampleVi": "roughness: 0.26"
+    },
+    {
+      "orig": "metalness",
+      "vi": "độ_kim_loại",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Mức độ kim loại PBR từ 0 (phi kim như gỗ/đá) đến 1 (kim loại như đồng, vàng, thép).",
+      "exampleOrig": "metalness: 0.88",
+      "exampleVi": "metalness: 0.88"
+    },
+    {
+      "orig": "wireframe",
+      "vi": "khung_dây_3D",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Hiển thị vật thể dạng lưới khung dây tam giác thay vì mặt đặc (đẹp cho hiệu ứng sci-fi hoặc kiểm tra hình học).",
+      "exampleOrig": "wireframe: true",
+      "exampleVi": "wireframe: đúng"
+    },
+    {
+      "orig": "elapsedTime",
+      "vi": "tổng_thời_gian_3D",
+      "group": "Tiện ích",
+      "dottedOnly": true,
+      "note": "Tổng số giây đã trôi qua kể từ lúc khởi tạo THREE.Clock(), hợp để tạo chuyển động sóng/dao động theo hàm sin.",
+      "exampleOrig": "const t = clock.elapsedTime;",
+      "exampleVi": "hằng t = clock.elapsedTime;"
+    },
+    {
+      "orig": "CanvasTexture",
+      "vi": "Ảnh_Vẽ_Canvas_3D",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Biến một thẻ <canvas> 2D tự vẽ thành texture bọc lên hành tinh, Mặt Trời hoặc vành đai 3D mà không cần tải file ảnh ngoài.",
+      "exampleOrig": "const tex = new THREE.CanvasTexture(canvas);",
+      "exampleVi": "hằng tex = mới Đồ_Họa_3D.CanvasTexture(canvas);"
+    },
+    {
+      "orig": "ShaderMaterial",
+      "vi": "Vật_Liệu_Shader",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Vật liệu viết bằng GLSL tùy chỉnh để tạo hào quang khí quyển Fresnel quanh Trái Đất và vầng lửa Mặt Trời.",
+      "exampleOrig": "new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader })",
+      "exampleVi": "mới Đồ_Họa_3D.ShaderMaterial({ uniforms, vertexShader, fragmentShader })"
+    },
+    {
+      "orig": "AdditiveBlending",
+      "vi": "Pha_Trộn_Cộng_Sáng",
+      "group": "Màu & Bóng",
+      "dottedOnly": true,
+      "note": "Chế độ hòa trộn cộng ánh sáng vào nền giúp hào quang khí quyển và quầng sáng vũ trụ rực rỡ tự nhiên.",
+      "exampleOrig": "blending: THREE.AdditiveBlending",
+      "exampleVi": "blending: Đồ_Họa_3D.AdditiveBlending"
+    },
+    {
+      "orig": "BackSide",
+      "vi": "Mặt_Trong_3D",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Chỉ vẽ mặt trong của khối cầu/hình 3D — kỹ thuật kinh điển để tạo vòng hào quang bao quanh hành tinh.",
+      "exampleOrig": "side: THREE.BackSide",
+      "exampleVi": "side: Đồ_Họa_3D.BackSide"
+    },
+    {
+      "orig": "FrontSide",
+      "vi": "Mặt_Ngoài_3D",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Chỉ vẽ mặt ngoài hướng về camera (mặc định của Three.js).",
+      "exampleOrig": "side: THREE.FrontSide",
+      "exampleVi": "side: Đồ_Họa_3D.FrontSide"
+    },
+    {
+      "orig": "DoubleSide",
+      "vi": "Hai_Mặt_3D",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Vẽ cả hai mặt trước và sau — cần thiết cho vành đai Sao Thổ để nhìn từ trên hay dưới đều thấy.",
+      "exampleOrig": "side: THREE.DoubleSide",
+      "exampleVi": "side: Đồ_Họa_3D.DoubleSide"
+    },
+    {
+      "orig": "InstancedMesh",
+      "vi": "Lưới_Nhân_Bản_3D",
+      "group": "Cấu trúc",
+      "dottedOnly": true,
+      "note": "Vẽ hàng trăm vật thể giống nhau (vd: vành đai tiểu hành tinh) chỉ bằng 1 lần vẽ duy nhất giúp rất mượt.",
+      "exampleOrig": "new THREE.InstancedMesh(rockGeo, rockMat, 130)",
+      "exampleVi": "mới Đồ_Họa_3D.InstancedMesh(rockGeo, rockMat, 130)"
+    },
+    {
+      "orig": "RingGeometry",
+      "vi": "Hình_Vành_Đai",
+      "group": "Hình học",
+      "dottedOnly": true,
+      "note": "Mặt phẳng hình vòng tròn rỗng giữa (bán kính trong, bán kính ngoài, số phân đoạn) dùng làm vành đai Sao Thổ.",
+      "exampleOrig": "new THREE.RingGeometry(1.2, 2.1, 64)",
+      "exampleVi": "mới Đồ_Họa_3D.RingGeometry(1.2, 2.1, 64)"
+    },
+    {
+      "orig": "LineLoop",
+      "vi": "Đường_Khép_Kín_3D",
+      "group": "Cấu trúc",
+      "dottedOnly": true,
+      "note": "Đường nối liên tiếp các điểm 3D và tự khép kín về điểm đầu — dùng vẽ đường quỹ đạo hành tinh.",
+      "exampleOrig": "new THREE.LineLoop(geo, mat)",
+      "exampleVi": "mới Đồ_Họa_3D.LineLoop(geo, mat)"
+    },
+    {
+      "orig": "LineBasicMaterial",
+      "vi": "Vật_Liệu_Đường_Nét",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Vật liệu cơ bản cho đường nét mảnh như quỹ đạo quay quanh Mặt Trời.",
+      "exampleOrig": "new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true })",
+      "exampleVi": "mới Đồ_Họa_3D.LineBasicMaterial({ color: 0x38bdf8, transparent: đúng })"
+    },
+    {
+      "orig": "Points",
+      "vi": "Đám_Điểm_3D",
+      "group": "Cấu trúc",
+      "dottedOnly": true,
+      "note": "Hiển thị hàng nghìn điểm sáng nhẹ nhàng như bầu trời sao vũ trụ hoặc hạt bụi.",
+      "exampleOrig": "new THREE.Points(starGeo, starMat)",
+      "exampleVi": "mới Đồ_Họa_3D.Points(starGeo, starMat)"
+    },
+    {
+      "orig": "PointsMaterial",
+      "vi": "Vật_Liệu_Điểm",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Vật liệu quy định kích thước, màu sắc và độ trong suốt cho đám điểm sao.",
+      "exampleOrig": "new THREE.PointsMaterial({ size: 0.16, vertexColors: true })",
+      "exampleVi": "mới Đồ_Họa_3D.PointsMaterial({ size: 0.16, vertexColors: đúng })"
+    },
+    {
+      "orig": "BufferGeometry",
+      "vi": "Hình_Học_Đệm",
+      "group": "Hình học",
+      "dottedOnly": true,
+      "note": "Cấu trúc hình học mức thấp lưu trực tiếp tọa độ đỉnh trong bộ đệm GPU (dùng cho sao nền và đường quỹ đạo).",
+      "exampleOrig": "const geo = new THREE.BufferGeometry();",
+      "exampleVi": "hằng geo = mới Đồ_Họa_3D.BufferGeometry();"
+    },
+    {
+      "orig": "BufferAttribute",
+      "vi": "Thuộc_Tính_Đệm",
+      "group": "Hình học",
+      "dottedOnly": true,
+      "note": "Gắn mảng số thực TypedArray (vị trí, màu sắc từng điểm) vào BufferGeometry.",
+      "exampleOrig": "geo.setAttribute(\"position\", new THREE.BufferAttribute(arr, 3));",
+      "exampleVi": "geo.setAttribute(\"position\", mới Đồ_Họa_3D.BufferAttribute(arr, 3));"
+    },
+    {
+      "orig": "Float32BufferAttribute",
+      "vi": "Đệm_Số_Thực_32",
+      "group": "Hình học",
+      "dottedOnly": true,
+      "note": "Tạo nhanh BufferAttribute kiểu Float32 từ mảng số JavaScript thông thường.",
+      "exampleOrig": "new THREE.Float32BufferAttribute(pts, 3)",
+      "exampleVi": "mới Đồ_Họa_3D.Float32BufferAttribute(pts, 3)"
+    },
+    {
+      "orig": "Object3D",
+      "vi": "Đối_Tượng_3D",
+      "group": "Cấu trúc",
+      "dottedOnly": true,
+      "note": "Đối tượng 3D gốc (chứa vị trí, góc xoay, tỷ lệ) — thường dùng làm vật phụ để tính ma trận cho InstancedMesh.",
+      "exampleOrig": "const dummy = new THREE.Object3D();",
+      "exampleVi": "hằng dummy = mới Đồ_Họa_3D.Object3D();"
+    },
+    {
+      "orig": "Vector3",
+      "vi": "Véc_Tơ_3D",
+      "group": "Toán học 3D",
+      "dottedOnly": true,
+      "note": "Tọa độ hoặc hướng 3 chiều (x, y, z) trong không gian Three.js.",
+      "exampleOrig": "new THREE.Vector3(0, 12.5, 22.5)",
+      "exampleVi": "mới Đồ_Họa_3D.Vector3(0, 12.5, 22.5)"
+    },
+    {
+      "orig": "emissiveMap",
+      "vi": "bản_đồ_phát_sáng",
+      "group": "Vật liệu PBR",
+      "dottedOnly": true,
+      "note": "Texture xác định vùng nào trên bề mặt tự phát sáng (vd: ánh đèn thành phố và lục địa rực sáng trên Trái Đất).",
+      "exampleOrig": "emissiveMap: earthEmissiveTex",
+      "exampleVi": "emissiveMap: earthEmissiveTex"
+    }
+  ]
+}

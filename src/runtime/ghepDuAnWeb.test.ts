@@ -5,6 +5,7 @@ import {
   ghepTepWebCucBo,
   giaiQuyetDuongDanTuongDoi,
   laDuongDanCucBo,
+  timTepHtmlChu,
 } from './ghepDuAnWeb';
 import type { ProjectFile } from '../types';
 
@@ -104,3 +105,56 @@ test('ghepTepWebCucBo tự inline ảnh .svg cục bộ thành data URI', () => 
   assert.ok(res.html.includes('src="data:image/svg+xml;charset=utf-8,'));
   assert.ok(res.html.includes('alt="logo"'));
 });
+
+test('ghepTepWebCucBo hỗ trợ CSS @import đệ quy, chống vòng lặp và SVG url() trong CSS', () => {
+  const htmlFile = taoTep('h', 'site', 'index.html', '<head><link rel="stylesheet" href="./main.css"></head>');
+  const mainCss = taoTep(
+    'c1',
+    'site',
+    'main.css',
+    '@import "./base.css"; .icon { background-image: url("./star.svg"); }'
+  );
+  const baseCss = taoTep('c2', 'site', 'base.css', '@import "./main.css"; body { margin: 0; }');
+  const svgFile = taoTep('s', 'site', 'star.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+
+  const res = ghepTepWebCucBo(htmlFile.content, htmlFile, [htmlFile, mainCss, baseCss, svgFile]);
+  assert.deepEqual(res.inlinedCss, ['site/main.css', 'site/base.css']);
+  assert.ok(res.html.includes('body { margin: 0; }'));
+  assert.ok(res.html.includes('url("data:image/svg+xml;charset=utf-8,'));
+  assert.deepEqual(res.missingRefs, []);
+});
+
+test('ghepTepWebCucBo biên dịch <script src="./app.ts"> và gom detectedPacks từ JS/TS liên kết', () => {
+  const htmlFile = taoTep('h', 'app', 'index.html', '<body><script src="./main.ts"></script></body>');
+  const tsFile = taoTep(
+    't',
+    'app',
+    'main.ts',
+    '// @pack: canvas_audio\nconst count: number = 3;\nplayNote("C5");\nconsole.log(count);'
+  );
+
+  const res = ghepTepWebCucBo(htmlFile.content, htmlFile, [htmlFile, tsFile]);
+  assert.deepEqual(res.inlinedJs, ['app/main.ts']);
+  assert.deepEqual(res.detectedPacks, ['canvas_audio']);
+  assert.ok(res.html.includes('const count = 3;'));
+  assert.ok(!res.html.includes('const count: number'));
+});
+
+test('timTepHtmlChu tìm đúng index.html khi đang sửa CSS/JS/TS cùng dự án', () => {
+  const indexHtml = taoTep(
+    'h1',
+    'web_nhieu_tep',
+    'index.html',
+    '<head><link rel="stylesheet" href="./style.css"></head><body><script src="./app.js"></script></body>'
+  );
+  const styleCss = taoTep('c1', 'web_nhieu_tep', 'style.css', 'body { color: white; }');
+  const appJs = taoTep('j1', 'web_nhieu_tep', 'app.js', 'console.log("ok");');
+  const standaloneTs = taoTep('t1', 'goi_hoc_tap', 'bong_nay.ts', '// @pack: canvas_audio');
+  const all = [indexHtml, styleCss, appJs, standaloneTs];
+
+  assert.equal(timTepHtmlChu(styleCss, all)?.id, 'h1');
+  assert.equal(timTepHtmlChu(appJs, all)?.id, 'h1');
+  assert.equal(timTepHtmlChu(indexHtml, all), undefined);
+  assert.equal(timTepHtmlChu(standaloneTs, all), undefined);
+});
+

@@ -45,6 +45,7 @@ export const TuDienPanel: React.FC<TuDienPanelProps> = ({
   const resolveTabId = (tLang: TargetLang, uLang?: UniversalLang): string => {
     const candidate = uLang ?? tLang;
     if (
+      candidate === 'typescript' ||
       candidate === 'rust' ||
       candidate === 'c' ||
       candidate === 'cpp' ||
@@ -102,12 +103,18 @@ export const TuDienPanel: React.FC<TuDienPanelProps> = ({
         <div
           role="group"
           aria-label="Chọn ngôn ngữ tra từ điển"
-          className="grid grid-cols-3 gap-0.5 rounded-md border border-[#323745] bg-[#14151a] p-0.5"
+          className="grid grid-cols-5 gap-0.5 rounded-md border border-[#323745] bg-[#14151a] p-0.5"
         >
           {DANH_SACH_PROFILE.map((p) => {
             const active = p.id === activeMeta.id;
             const shortTab =
-              p.id === 'javascript' ? 'JS' : p.id === 'python' ? 'Py' : p.shortLabel;
+              p.id === 'javascript'
+                ? 'JS'
+                : p.id === 'typescript'
+                  ? 'TS'
+                  : p.id === 'python'
+                    ? 'Py'
+                    : p.shortLabel;
             return (
               <button
                 key={p.id}

@@ -425,13 +425,13 @@ export const GitHubImportModal: React.FC<GitHubImportModalProps> = ({
             </div>
           )}
 
-          {/* Bộ mẫu ngoại tuyến Rust / C / C++ / TypeScript */}
+          {/* Điều hướng về kho mẫu thống nhất */}
           <div className="border-t border-[#262a35] pt-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-xs font-medium text-gray-200">Thử ngay không cần mạng</p>
+                <p className="text-xs font-medium text-gray-200">Tất cả tệp mẫu đã gom về một nơi</p>
                 <p className="text-[11px] text-gray-500">
-                  Nạp thư mục mẫu gồm Rust, C, C++, TS, SQL, Go, Shell và Kotlin để kiểm chứng chuyển đổi 2 chiều.
+                  Mở kho Nạp mẫu để xem toàn bộ tệp cơ bản .vn, 8 ngôn ngữ gốc, web 3 tệp và các gói học tập offline.
                 </p>
               </div>
               <button
@@ -443,8 +443,8 @@ export const GitHubImportModal: React.FC<GitHubImportModalProps> = ({
                 }}
                 className="flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-200 transition-colors hover:bg-[#2f3442] disabled:opacity-50"
               >
-                <Layers className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                <span>Nạp 8 tệp mẫu ngoại tuyến</span>
+                <Layers className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                <span>Mở kho Nạp mẫu</span>
               </button>
             </div>
           </div>

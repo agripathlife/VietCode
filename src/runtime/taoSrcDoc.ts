@@ -1,3 +1,6 @@
+import { layRuntimePackJs } from '../packs/packRegistry';
+import type { LearningPackId } from '../packs/schema';
+
 export interface RuntimeBridgeMessage {
   source: 'vietcode-sandbox';
   runId: string;
@@ -166,14 +169,50 @@ function taoBridgeScript(runId: string, scriptLineOffset: number): string {
 </script>`;
 }
 
+export interface TaoSrcDocJsOptions {
+  title?: string;
+  isTypeScript?: boolean;
+  packIds?: readonly LearningPackId[];
+  externalPackScripts?: Partial<Record<LearningPackId, string>>;
+}
+
+function buildExternalPackTags(
+  packIds: readonly LearningPackId[] | undefined,
+  externalPackScripts: Partial<Record<LearningPackId, string>> | undefined
+): string[] {
+  if (!packIds?.length || !externalPackScripts) return [];
+  const tags: string[] = [];
+  for (const id of packIds) {
+    const raw = externalPackScripts[id];
+    if (!raw) continue;
+    const safe = raw.replace(/<\/script>/gi, '<\\/script>');
+    tags.push(`<script data-vc-pack="${id}">\n${safe}\n</script>`);
+  }
+  return tags;
+}
+
 /**
- * Tạo nội dung srcDoc an toàn cho <iframe sandbox="allow-scripts"> khi chạy JavaScript thuần.
+ * Tạo nội dung srcDoc an toàn cho <iframe sandbox="allow-scripts"> khi chạy JavaScript / TypeScript thuần.
  * Đảm bảo mã nguồn người dùng bắt đầu ở số dòng đã biết chính xác để map lỗi 1-1.
  */
-export function taoSrcDocJavaScript(transpiledJs: string, runId: string): string {
+export function taoSrcDocJavaScript(
+  transpiledJs: string,
+  runId: string,
+  options: TaoSrcDocJsOptions = {}
+): string {
   // Đếm chính xác số dòng trước khi chèn mã người dùng
   const bridge = taoBridgeScript(runId, 0);
   const escapedCode = transpiledJs.replace(/<\/script>/gi, '<\\/script>');
+  const packJs = options.packIds?.length
+    ? layRuntimePackJs(options.packIds).replace(/<\/script>/gi, '<\\/script>')
+    : '';
+  const externalTags = buildExternalPackTags(options.packIds, options.externalPackScripts);
+  const hasVisualPack = Boolean(packJs || externalTags.length > 0 || (options.packIds?.length ?? 0) > 0);
+  const usesP5 = Boolean(options.packIds?.includes('p5'));
+  const heading = options.title ?? (options.isTypeScript ? 'Đã chạy mã TypeScript' : 'Đã chạy mã JavaScript');
+  const tsShim = options.isTypeScript
+    ? 'var exports = {}; var module = { exports: exports }; var require = function(id) { throw new Error("Sandbox trình duyệt chưa hỗ trợ import module ngoài (" + id + ") khi chạy đơn tệp TypeScript."); };'
+    : '';
 
   const headAndBodyPrefix = [
     '<!doctype html>',
@@ -181,24 +220,38 @@ export function taoSrcDocJavaScript(transpiledJs: string, runId: string): string
     '<head>',
     '<meta charset="UTF-8" />',
     '<style>',
-    'body{margin:0;padding:24px;background:#14151a;color:#e2e8f0;font-family:ui-sans-serif,system-ui,sans-serif;}',
-    '.hop{max-width:520px;margin:0 auto;border:1px solid #2e323e;border-radius:10px;background:#1b1d24;padding:20px;}',
+    'body{margin:0;padding:18px;background:#0f172a;color:#e2e8f0;font-family:ui-sans-serif,system-ui,sans-serif;}',
+    '.hop{max-width:560px;margin:0 auto;border:1px solid #2e323e;border-radius:10px;background:#1b1d24;padding:18px;}',
     'h1{margin:0 0 8px;font-size:15px;font-weight:600;color:#f8fafc;}',
     'p{margin:0;font-size:13px;line-height:1.6;color:#94a3b8;}',
     'pre{margin:14px 0 0;padding:12px;border-radius:8px;background:#111217;border:1px solid #262a34;color:#a7f3d0;font-size:12px;line-height:1.55;overflow:auto;white-space:pre-wrap;}',
+    '#vc-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:200px;}',
+    '#vc-stage canvas{border-radius:10px;border:1px solid #334155;box-shadow:0 8px 24px rgba(0,0,0,0.35);max-width:100%;height:auto;}',
+    '.vc-hint{margin-top:10px;text-align:center;font-size:12px;color:#94a3b8;}',
     '</style>',
     bridge,
+    ...(packJs ? [`<script data-vc-pack="1">${packJs}</script>`] : []),
+    ...externalTags,
     '</head>',
     '<body>',
-    '<div class="hop">',
-    '<h1>Đã chạy mã JavaScript</h1>',
-    '<p>Kết quả <code>in_ra(...)</code> và lỗi thực thi được gửi trực tiếp xuống khung Terminal bên dưới.</p>',
-    '<pre id="vc-out">Đang thực thi...</pre>',
-    '</div>',
+    ...(hasVisualPack
+      ? [
+          '<div id="vc-stage"></div>',
+          '<p class="vc-hint">Bấm chuột hoặc nhấn phím trực tiếp lên khung vẽ để tương tác / bật âm thanh.</p>',
+          '<pre id="vc-out" style="display:none">Đang thực thi...</pre>',
+        ]
+      : [
+          '<div class="hop">',
+          `<h1>${heading}</h1>`,
+          '<p>Kết quả <code>in_ra(...)</code> và lỗi thực thi được gửi trực tiếp xuống khung Terminal bên dưới.</p>',
+          '<pre id="vc-out">Đang thực thi...</pre>',
+          '</div>',
+        ]),
     '<script>',
     'var __vcLines = [];',
     'var __vcLogGoc = console.log;',
     'console.log = function(){ if (__vcLines.length < 250) { var s = Array.prototype.map.call(arguments, function(a){ return typeof a === "object" ? JSON.stringify(a) : String(a); }).join(" "); __vcLines.push(s); var el = document.getElementById("vc-out"); if (el) el.textContent = __vcLines.join("\\n"); } else if (__vcLines.length === 250) { __vcLines.push("... (đã dừng hiển thị thêm sau 250 dòng)"); var elCap = document.getElementById("vc-out"); if (elCap) elCap.textContent = __vcLines.join("\\n"); } __vcLogGoc.apply(console, arguments); };',
+    ...(tsShim ? [tsShim] : []),
     'try {',
     '/*__VC_START__*/',
   ].join('\n');
@@ -211,9 +264,22 @@ export function taoSrcDocJavaScript(transpiledJs: string, runId: string): string
   const prefixWithFinalOffset = fixedPrefix.replace(bridge, finalBridge);
   const exactOffset = prefixWithFinalOffset.split('\n').length;
 
+  const p5BootstrapLines = usesP5
+    ? [
+        'if (typeof setup === "function") window.setup = setup;',
+        'if (typeof draw === "function") window.draw = draw;',
+        'if (typeof mousePressed === "function") window.mousePressed = mousePressed;',
+        'if (typeof keyPressed === "function") window.keyPressed = keyPressed;',
+        'if (window.p5 && !window.p5.instance && (typeof window.setup === "function" || typeof window.draw === "function")) {',
+        '  new window.p5(undefined, document.getElementById("vc-stage") || undefined);',
+        '}',
+      ]
+    : [];
+
   // Chèn lại script thực thi với offset chính xác tới từng dòng
   const scriptBlock = [
     escapedCode,
+    ...p5BootstrapLines,
     '} catch (__vcErr) {',
     '  var __vcLine;',
     '  if (__vcErr && __vcErr.stack) {',
@@ -223,7 +289,7 @@ export function taoSrcDocJavaScript(transpiledJs: string, runId: string): string
     '  parent.postMessage({ source: "vietcode-sandbox", runId: ' +
       JSON.stringify(runId) +
       ', level: "error", message: (__vcErr && __vcErr.name ? __vcErr.name + ": " : "") + (__vcErr && __vcErr.message ? __vcErr.message : String(__vcErr)), vnLine: __vcLine }, "*");',
-    '  var __el = document.getElementById("vc-out"); if (__el) { __el.style.color = "#fca5a5"; __el.textContent = "Lỗi: " + (__vcErr && __vcErr.message ? __vcErr.message : String(__vcErr)); }',
+    '  var __el = document.getElementById("vc-out"); if (__el) { __el.style.display = "block"; __el.style.color = "#fca5a5"; __el.textContent = "Lỗi: " + (__vcErr && __vcErr.message ? __vcErr.message : String(__vcErr)); }',
     '}',
     'if (__vcLines.length === 0) { var __el2 = document.getElementById("vc-out"); if (__el2 && __el2.textContent === "Đang thực thi...") __el2.textContent = "(Không có dữ liệu in_ra)"; }',
     '</script>',
@@ -237,11 +303,13 @@ export function taoSrcDocJavaScript(transpiledJs: string, runId: string): string
 export interface TaoSrcDocHtmlOptions {
   inspectHover?: boolean;
   outlineAll?: boolean;
+  packIds?: readonly LearningPackId[];
+  externalPackScripts?: Partial<Record<LearningPackId, string>>;
 }
 
 /**
- * Tạo srcDoc cho file HTML/JS: chèn bridge script (+ script soi hover / khung X-Ray) vào đầu <head>
- * trên cùng 1 dòng để giữ NGUYÊN 100% số dòng gốc của HTML.
+ * Tạo srcDoc cho file HTML/JS: chèn bridge script (+ gói học tập + script soi hover / khung X-Ray)
+ * vào đầu <head> để giữ nguyên ánh xạ data-vc-line và hỗ trợ đầy đủ gói 0 KB lẫn gói lazy.
  */
 export function taoSrcDocHtml(
   transpiledHtml: string,
@@ -254,7 +322,14 @@ export function taoSrcDocHtml(
     options.inspectHover !== false,
     Boolean(options.outlineAll)
   );
-  const injected = `${bridgeSingleLine}${hoverScript}`;
+  const packJsRaw = options.packIds?.length ? layRuntimePackJs(options.packIds) : '';
+  const packScript = packJsRaw
+    ? `<script data-vc-pack="1">${packJsRaw
+        .replace(/<\/script>/gi, '<\\/script>')
+        .replace(/\r?\n+/g, ' ')}</script>`
+    : '';
+  const externalTags = buildExternalPackTags(options.packIds, options.externalPackScripts).join('');
+  const injected = `${bridgeSingleLine}${packScript}${externalTags}${hoverScript}`;
   if (/<head\b[^>]*>/i.test(transpiledHtml)) {
     return transpiledHtml.replace(/<head\b[^>]*>/i, (match) => `${match}${injected}`);
   }

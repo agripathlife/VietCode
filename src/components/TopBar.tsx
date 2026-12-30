@@ -84,6 +84,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <option value="html">HTML/JS</option>
               <option value="python">Python</option>
               <option value="javascript">JavaScript</option>
+              <option value="typescript">TypeScript</option>
               <option value="rust">Rust</option>
               <option value="c">C</option>
               <option value="cpp">C++</option>

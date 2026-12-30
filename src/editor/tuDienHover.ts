@@ -1,6 +1,8 @@
 import { WEB_VI_DICT } from '../transpiler/htmlCssTranspiler';
 import { layDanhSachTuDien } from '../transpiler/transpiler';
 import { DANH_SACH_PROFILE } from '../transpiler/universal/universalEngine';
+import { traCuuTuKhoaPack } from '../packs/packRegistry';
+import type { LearningPackId } from '../packs/schema';
 
 export interface TuDienHoverInfo {
   vi: string;
@@ -642,9 +644,12 @@ export function traCuuTooltipTuDienMaGoc(
   }
 
   if (lang === 'javascript' || lang === 'typescript') {
-    if (token.dottedWord && jsMap?.has(token.dottedWord)) {
-      return jsMap.get(token.dottedWord)!;
+    const tsMap = lang === 'typescript' ? INDEX_MA_GOC.langMaps.get('typescript') : undefined;
+    if (token.dottedWord) {
+      if (tsMap?.has(token.dottedWord)) return tsMap.get(token.dottedWord)!;
+      if (jsMap?.has(token.dottedWord)) return jsMap.get(token.dottedWord)!;
     }
+    if (tsMap?.has(word)) return tsMap.get(word)!;
     return jsMap?.get(word) ?? null;
   }
 
@@ -679,4 +684,27 @@ export function dinhDangTooltipMaGocMarkdown(info: TuDienHoverInfo): string {
     info.example,
     '```',
   ].join('\n');
+}
+
+/**
+ * Tra cứu tooltip tiếng Việt cho các hàm thuộc gói học tập (vd: `// @pack: canvas_audio`).
+ * Hoạt động đồng nhất ở cả chế độ Tiếng Việt ('vi') và chế độ Mã gốc ('goc').
+ */
+export function traCuuTooltipPack(
+  word: string,
+  packIds: readonly LearningPackId[],
+  mode: 'vi' | 'goc'
+): TuDienHoverInfo | null {
+  const hit = traCuuTuKhoaPack(word, packIds, mode);
+  if (!hit) return null;
+  const { pack, entry } = hit;
+  return {
+    vi: entry.vi,
+    orig: entry.orig,
+    category: `${pack.shortLabel} · ${entry.group}`,
+    note: entry.note,
+    example:
+      (mode === 'vi' ? entry.exampleVi : entry.exampleOrig) ??
+      (mode === 'vi' ? `${entry.vi}(...)  /* → ${entry.orig} */` : `${entry.orig}(...)  // ${entry.vi}`),
+  };
 }

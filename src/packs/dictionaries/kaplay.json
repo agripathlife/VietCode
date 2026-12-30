@@ -1,0 +1,222 @@
+{
+  "id": "kaplay",
+  "label": "Kaplay (Làm game 2D)",
+  "shortLabel": "Kaplay",
+  "description": "Engine làm game 2D nhẹ nhàng, trực quan (kế thừa Kaboom.js) với vật lý, va chạm, phím bấm và cảnh chơi (scene).",
+  "isVisual": true,
+  "isLazyLib": true,
+  "libPath": "./libs/kaplay.js",
+  "keywords": [
+    {
+      "orig": "kaplay",
+      "vi": "khởi_tạo_game",
+      "group": "Khởi tạo",
+      "note": "Hàm tạo màn chơi Kaplay 2D (nhận width, height, background, root...).",
+      "exampleOrig": "kaplay({ width: 560, height: 340, background: [15, 23, 42] });",
+      "exampleVi": "khởi_tạo_game({ width: 560, height: 340, background: [15, 23, 42] });"
+    },
+    {
+      "orig": "scene",
+      "vi": "màn_chơi",
+      "group": "Cấu trúc game",
+      "note": "Định nghĩa một màn/cảnh game riêng biệt (vd: \"start\", \"play\", \"gameover\").",
+      "exampleOrig": "scene(\"play\", () => { /* logic màn chơi */ });",
+      "exampleVi": "màn_chơi(\"play\", () => { /* logic màn chơi */ });"
+    },
+    {
+      "orig": "go",
+      "vi": "chuyển_màn",
+      "group": "Cấu trúc game",
+      "note": "Chuyển sang một màn chơi (scene) đã đăng ký bằng scene().",
+      "exampleOrig": "go(\"play\");",
+      "exampleVi": "chuyển_màn(\"play\");"
+    },
+    {
+      "orig": "add",
+      "vi": "thêm_nhân_vật",
+      "group": "Đối tượng",
+      "note": "Thêm một đối tượng game mới ghép từ danh sách component (hình dạng, vị trí, va chạm...).",
+      "exampleOrig": "const player = add([rect(32, 32), pos(100, 100), area(), body()]);",
+      "exampleVi": "hằng nhan_vat = thêm_nhân_vật([chữ_nhật_game(32, 32), vị_trí(100, 100), vùng_va_chạm(), vật_lý()]);"
+    },
+    {
+      "orig": "pos",
+      "vi": "vị_trí",
+      "group": "Thành phần",
+      "note": "Đặt tọa độ (x, y) cho đối tượng trên màn hình game.",
+      "exampleOrig": "pos(200, 120)",
+      "exampleVi": "vị_trí(200, 120)"
+    },
+    {
+      "orig": "rect",
+      "vi": "chữ_nhật_game",
+      "group": "Hình dạng",
+      "note": "Component vẽ hình chữ nhật rộng w × cao h cho nhân vật, nền đất hoặc chướng ngại.",
+      "exampleOrig": "rect(width(), 24)",
+      "exampleVi": "chữ_nhật_game(rộng_màn(), 24)"
+    },
+    {
+      "orig": "circle",
+      "vi": "hình_tròn_game",
+      "group": "Hình dạng",
+      "note": "Component vẽ hình tròn bán kính r (làm bóng, đồng xu, viên đạn).",
+      "exampleOrig": "circle(12)",
+      "exampleVi": "hình_tròn_game(12)"
+    },
+    {
+      "orig": "text",
+      "vi": "chữ_game",
+      "group": "Hình dạng",
+      "note": "Component hiển thị văn bản/điểm số trong game.",
+      "exampleOrig": "text(\"Điểm: 0\", { size: 18 })",
+      "exampleVi": "chữ_game(\"Điểm: 0\", { size: 18 })"
+    },
+    {
+      "orig": "color",
+      "vi": "màu_game",
+      "group": "Trang trí",
+      "note": "Đặt màu RGB (0–255) cho đối tượng game.",
+      "exampleOrig": "color(56, 189, 248)",
+      "exampleVi": "màu_game(56, 189, 248)"
+    },
+    {
+      "orig": "outline",
+      "vi": "viền_game",
+      "group": "Trang trí",
+      "note": "Thêm đường viền sắc nét quanh hình đối tượng game.",
+      "exampleOrig": "outline(2, rgb(248, 250, 252))",
+      "exampleVi": "viền_game(2, rgb(248, 250, 252))"
+    },
+    {
+      "orig": "anchor",
+      "vi": "neo_tâm",
+      "group": "Thành phần",
+      "note": "Chọn điểm neo của đối tượng (\"center\", \"topleft\", \"bot\"...).",
+      "exampleOrig": "anchor(\"center\")",
+      "exampleVi": "neo_tâm(\"center\")"
+    },
+    {
+      "orig": "area",
+      "vi": "vùng_va_chạm",
+      "group": "Vật lý",
+      "note": "Bật khung nhận diện va chạm và click chuột cho đối tượng.",
+      "exampleOrig": "area()",
+      "exampleVi": "vùng_va_chạm()"
+    },
+    {
+      "orig": "body",
+      "vi": "vật_lý",
+      "group": "Vật lý",
+      "note": "Cho phép đối tượng chịu trọng lực, nhảy (jump) và đứng lên nền đất (isStatic: true).",
+      "exampleOrig": "body({ isStatic: true })",
+      "exampleVi": "vật_lý({ isStatic: true })"
+    },
+    {
+      "orig": "setGravity",
+      "vi": "đặt_trọng_lực",
+      "group": "Vật lý",
+      "note": "Đặt lực hút trọng lực theo chiều dọc (pixel/giây²).",
+      "exampleOrig": "setGravity(980);",
+      "exampleVi": "đặt_trọng_lực(980);"
+    },
+    {
+      "orig": "onKeyDown",
+      "vi": "khi_giữ_phím",
+      "group": "Điều khiển",
+      "note": "Gọi liên tục trong lúc người chơi đang giữ một phím (dùng để di chuyển trái/phải).",
+      "exampleOrig": "onKeyDown(\"right\", () => player.move(220, 0));",
+      "exampleVi": "khi_giữ_phím(\"right\", () => player.move(220, 0));"
+    },
+    {
+      "orig": "onKeyPress",
+      "vi": "khi_bấm_phím_game",
+      "group": "Điều khiển",
+      "note": "Gọi 1 lần đúng lúc người chơi vừa bấm phím (dùng để nhảy hoặc bắn).",
+      "exampleOrig": "onKeyPress(\"space\", () => player.jump(420));",
+      "exampleVi": "khi_bấm_phím_game(\"space\", () => player.jump(420));"
+    },
+    {
+      "orig": "onCollide",
+      "vi": "khi_va_chạm",
+      "group": "Sự kiện",
+      "note": "Chạy callback khi hai đối tượng có gắn nhãn (tag) va chạm nhau.",
+      "exampleOrig": "player.onCollide(\"star\", (s) => { destroy(s); });",
+      "exampleVi": "player.onCollide(\"star\", (s) => { xóa_đối_tượng(s); });"
+    },
+    {
+      "orig": "onUpdate",
+      "vi": "cập_nhật_mỗi_khung",
+      "group": "Sự kiện",
+      "note": "Hàm chạy ở mỗi khung hình của game để kiểm tra vị trí, ranh giới...",
+      "exampleOrig": "onUpdate(() => { /* kiểm tra */ });",
+      "exampleVi": "cập_nhật_mỗi_khung(() => { /* kiểm tra */ });"
+    },
+    {
+      "orig": "destroy",
+      "vi": "xóa_đối_tượng",
+      "group": "Đối tượng",
+      "note": "Loại bỏ một đối tượng khỏi màn chơi (vd: ăn đồng xu/sao xong thì xóa).",
+      "exampleOrig": "destroy(star);",
+      "exampleVi": "xóa_đối_tượng(star);"
+    },
+    {
+      "orig": "loop",
+      "vi": "lặp_định_kỳ",
+      "group": "Thời gian",
+      "note": "Gọi lặp lại một hàm sau mỗi khoảng thời gian (giây), vd: sinh sao rơi liên tục.",
+      "exampleOrig": "loop(1.2, () => { spawnStar(); });",
+      "exampleVi": "lặp_định_kỳ(1.2, () => { spawnStar(); });"
+    },
+    {
+      "orig": "rand",
+      "vi": "ngẫu_nhiên_game",
+      "group": "Tiện ích",
+      "note": "Sinh số thực ngẫu nhiên trong khoảng [min, max).",
+      "exampleOrig": "const x = rand(30, width() - 30);",
+      "exampleVi": "hằng x = ngẫu_nhiên_game(30, rộng_màn() - 30);"
+    },
+    {
+      "orig": "width",
+      "vi": "rộng_màn",
+      "group": "Màn hình",
+      "note": "Lấy chiều rộng của khung game hiện tại.",
+      "exampleOrig": "const w = width();",
+      "exampleVi": "hằng w = rộng_màn();"
+    },
+    {
+      "orig": "height",
+      "vi": "cao_màn",
+      "group": "Màn hình",
+      "note": "Lấy chiều cao của khung game hiện tại.",
+      "exampleOrig": "const h = height();",
+      "exampleVi": "hằng h = cao_màn();"
+    },
+    {
+      "orig": "move",
+      "vi": "di_chuyển_game",
+      "group": "Điều khiển",
+      "dottedOnly": true,
+      "note": "Di chuyển đối tượng theo vận tốc (vx, vy) pixel/giây (thường gọi trên nhân vật: player.move(260, 0)).",
+      "exampleOrig": "player.move(-260, 0);",
+      "exampleVi": "player.move(-260, 0);"
+    },
+    {
+      "orig": "jump",
+      "vi": "nhảy_game",
+      "group": "Vật lý",
+      "dottedOnly": true,
+      "note": "Tạo lực bật nhảy lên trên cho đối tượng có component body() (vd: player.jump(460)).",
+      "exampleOrig": "player.jump(460);",
+      "exampleVi": "player.jump(460);"
+    },
+    {
+      "orig": "isGrounded",
+      "vi": "đang_chạm_đất",
+      "group": "Vật lý",
+      "dottedOnly": true,
+      "note": "Kiểm tra nhân vật có đang đứng trên nền/bệ đất hay không để tránh nhảy vô hạn trên không.",
+      "exampleOrig": "if (player.isGrounded()) player.jump(460);",
+      "exampleVi": "nếu (player.isGrounded()) player.jump(460);"
+    }
+  ]
+}

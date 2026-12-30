@@ -1,0 +1,207 @@
+{
+  "id": "chart",
+  "label": "Chart.js (Biểu đồ trực quan)",
+  "shortLabel": "Chart.js",
+  "description": "Thư viện vẽ biểu đồ cột, đường, tròn, radar tương tác mượt mà, nạp cục bộ offline từ bộ đệm.",
+  "isVisual": true,
+  "isLazyLib": true,
+  "libPath": "./libs/chart.umd.min.js",
+  "keywords": [
+    {
+      "orig": "Chart",
+      "vi": "Biểu_Đồ",
+      "group": "Khởi tạo",
+      "note": "Lớp chính của Chart.js dùng để khởi tạo một biểu đồ tương tác gắn vào thẻ <canvas>.",
+      "exampleOrig": "const chart = new Chart(ctx, { type: \"bar\", data, options });",
+      "exampleVi": "hằng bieu_do = tạo_mới Biểu_Đồ(ctx, { type: \"bar\", data, options });"
+    },
+    {
+      "orig": "bar",
+      "vi": "biểu_đồ_cột",
+      "group": "Loại biểu đồ",
+      "note": "Kiểu biểu đồ cột dọc/ngang dùng để so sánh số lượng giữa các nhóm.",
+      "exampleOrig": "type: \"bar\"",
+      "exampleVi": "type: \"bar\""
+    },
+    {
+      "orig": "line",
+      "vi": "biểu_đồ_đường",
+      "group": "Loại biểu đồ",
+      "note": "Kiểu biểu đồ đường theo dõi xu hướng thay đổi theo thời gian.",
+      "exampleOrig": "type: \"line\"",
+      "exampleVi": "type: \"line\""
+    },
+    {
+      "orig": "pie",
+      "vi": "biểu_đồ_tròn",
+      "group": "Loại biểu đồ",
+      "note": "Kiểu biểu đồ tròn thể hiện tỷ lệ phần trăm từng phần trong tổng thể.",
+      "exampleOrig": "type: \"pie\"",
+      "exampleVi": "type: \"pie\""
+    },
+    {
+      "orig": "doughnut",
+      "vi": "biểu_đồ_vòng",
+      "group": "Loại biểu đồ",
+      "note": "Biểu đồ tròn khoét lỗ giữa (vòng khuyên), hiện đại và dễ đọc số tổng.",
+      "exampleOrig": "type: \"doughnut\"",
+      "exampleVi": "type: \"doughnut\""
+    },
+    {
+      "orig": "radar",
+      "vi": "biểu_đồ_radar",
+      "group": "Loại biểu đồ",
+      "note": "Biểu đồ mạng nhện phù hợp so sánh nhiều tiêu chí/kỹ năng cùng lúc.",
+      "exampleOrig": "type: \"radar\"",
+      "exampleVi": "type: \"radar\""
+    },
+    {
+      "orig": "datasets",
+      "vi": "bộ_dữ_liệu",
+      "group": "Dữ liệu",
+      "note": "Mảng các chuỗi số liệu hiển thị trên biểu đồ (mỗi phần tử là 1 đường hoặc 1 nhóm cột).",
+      "exampleOrig": "data: { labels, datasets: [{ label: \"Giờ học\", data: [2, 3, 4] }] }",
+      "exampleVi": "data: { labels, datasets: [{ label: \"Giờ học\", data: [2, 3, 4] }] }"
+    },
+    {
+      "orig": "labels",
+      "vi": "nhãn_trục",
+      "group": "Dữ liệu",
+      "note": "Danh sách nhãn tương ứng với từng cột/điểm dữ liệu trên trục X hoặc miếng tròn.",
+      "exampleOrig": "labels: [\"T2\", \"T3\", \"T4\", \"T5\"]",
+      "exampleVi": "labels: [\"T2\", \"T3\", \"T4\", \"T5\"]"
+    },
+    {
+      "orig": "backgroundColor",
+      "vi": "màu_nền_cột",
+      "group": "Trang trí",
+      "note": "Màu tô nền cho cột, điểm, hoặc vùng dưới đường biểu đồ.",
+      "exampleOrig": "backgroundColor: \"rgba(56, 189, 248, 0.7)\"",
+      "exampleVi": "backgroundColor: \"rgba(56, 189, 248, 0.7)\""
+    },
+    {
+      "orig": "borderColor",
+      "vi": "màu_đường_biên",
+      "group": "Trang trí",
+      "note": "Màu viền của cột hoặc màu nét vẽ của biểu đồ đường.",
+      "exampleOrig": "borderColor: \"#38bdf8\"",
+      "exampleVi": "borderColor: \"#38bdf8\""
+    },
+    {
+      "orig": "borderWidth",
+      "vi": "độ_dày_biên",
+      "group": "Trang trí",
+      "note": "Độ dày nét viền (pixel) cho đường hoặc cột dữ liệu.",
+      "exampleOrig": "borderWidth: 2",
+      "exampleVi": "borderWidth: 2"
+    },
+    {
+      "orig": "tension",
+      "vi": "độ_cong_đường",
+      "group": "Trang trí",
+      "note": "Độ uốn cong của biểu đồ đường (0 = thẳng gấp khúc, 0.35 = cong mượt).",
+      "exampleOrig": "tension: 0.35",
+      "exampleVi": "tension: 0.35"
+    },
+    {
+      "orig": "responsive",
+      "vi": "tự_co_giãn",
+      "group": "Cấu hình",
+      "note": "Cho phép biểu đồ tự đổi kích thước theo khung chứa khi co giãn cửa sổ.",
+      "exampleOrig": "responsive: true",
+      "exampleVi": "responsive: true"
+    },
+    {
+      "orig": "maintainAspectRatio",
+      "vi": "giữ_tỷ_lệ",
+      "group": "Cấu hình",
+      "note": "Bật/tắt việc khóa tỷ lệ rộng/cao mặc định của biểu đồ.",
+      "exampleOrig": "maintainAspectRatio: false",
+      "exampleVi": "maintainAspectRatio: false"
+    },
+    {
+      "orig": "plugins",
+      "vi": "tiện_ích_mở_rộng",
+      "group": "Cấu hình",
+      "note": "Nhóm cấu hình chú thích (legend), tiêu đề (title) và tooltip.",
+      "exampleOrig": "plugins: { legend: { display: true } }",
+      "exampleVi": "plugins: { legend: { display: true } }"
+    },
+    {
+      "orig": "legend",
+      "vi": "chú_thích_biểu_đồ",
+      "group": "Cấu hình",
+      "note": "Thanh chú thích tên từng bộ dữ liệu ở đầu/đáy biểu đồ.",
+      "exampleOrig": "legend: { labels: { color: \"#e2e8f0\" } }",
+      "exampleVi": "legend: { labels: { color: \"#e2e8f0\" } }"
+    },
+    {
+      "orig": "scales",
+      "vi": "thang_đo_trục",
+      "group": "Cấu hình",
+      "note": "Thiết lập vạch chia, màu lưới và giới hạn cho trục X và Y.",
+      "exampleOrig": "scales: { y: { beginAtZero: true } }",
+      "exampleVi": "scales: { y: { beginAtZero: true } }"
+    },
+    {
+      "orig": "tooltip",
+      "vi": "hộp_chú_giải",
+      "group": "Cấu hình",
+      "note": "Cấu hình hộp hiển thị giá trị chi tiết khi rê chuột qua điểm/cột.",
+      "exampleOrig": "tooltip: { enabled: true }",
+      "exampleVi": "tooltip: { enabled: true }"
+    },
+    {
+      "orig": "update",
+      "vi": "cập_nhật_biểu_đồ",
+      "group": "Điều khiển",
+      "note": "Vẽ lại biểu đồ sau khi thay đổi dữ liệu hoặc chuyển đổi loại biểu đồ.",
+      "exampleOrig": "chart.update();",
+      "exampleVi": "bieu_do.update();"
+    },
+    {
+      "orig": "destroy",
+      "vi": "hủy_biểu_đồ",
+      "group": "Điều khiển",
+      "note": "Giải phóng hoàn toàn biểu đồ cũ trước khi tạo biểu đồ mới trên cùng <canvas>.",
+      "exampleOrig": "chart.destroy();",
+      "exampleVi": "bieu_do.destroy();"
+    },
+    {
+      "orig": "fill",
+      "vi": "tô_vùng_dưới",
+      "group": "Trang trí",
+      "dottedOnly": true,
+      "note": "Bật tô màu vùng bên dưới đường biểu đồ (line chart) để tạo dạng biểu đồ miền.",
+      "exampleOrig": "fill: true",
+      "exampleVi": "fill: đúng"
+    },
+    {
+      "orig": "beginAtZero",
+      "vi": "bắt_đầu_từ_không",
+      "group": "Cấu hình",
+      "dottedOnly": true,
+      "note": "Ép trục số liệu (thường là trục Y) luôn bắt đầu từ mốc 0 để so sánh tỷ lệ chính xác.",
+      "exampleOrig": "y: { beginAtZero: true }",
+      "exampleVi": "y: { beginAtZero: đúng }"
+    },
+    {
+      "orig": "ticks",
+      "vi": "nhãn_vạch_chia",
+      "group": "Cấu hình",
+      "dottedOnly": true,
+      "note": "Tùy chỉnh màu sắc, cỡ chữ và bước nhảy của các vạch số trên trục biểu đồ.",
+      "exampleOrig": "ticks: { color: \"#94a3b8\" }",
+      "exampleVi": "ticks: { color: \"#94a3b8\" }"
+    },
+    {
+      "orig": "grid",
+      "vi": "đường_lưới_trục",
+      "group": "Cấu hình",
+      "dottedOnly": true,
+      "note": "Tùy chỉnh hiển thị và màu sắc của các đường lưới dọc/ngang trên nền biểu đồ.",
+      "exampleOrig": "grid: { color: \"#334155\" }",
+      "exampleVi": "grid: { color: \"#334155\" }"
+    }
+  ]
+}

@@ -1,0 +1,283 @@
+{
+  "id": "p5",
+  "label": "p5.js (Đồ họa sáng tạo)",
+  "shortLabel": "p5.js",
+  "description": "Thư viện vẽ nghệ thuật sinh học (generative art), hoạt hình và tương tác chuột/phím nạp theo yêu cầu từ bộ đệm cục bộ offline.",
+  "isVisual": true,
+  "isLazyLib": true,
+  "libPath": "./libs/p5.min.js",
+  "keywords": [
+    {
+      "orig": "setup",
+      "vi": "khởi_động_vẽ",
+      "group": "Vòng đời",
+      "note": "Hàm p5.js chạy 1 lần lúc bắt đầu để tạo khung vẽ và thiết lập trạng thái ban đầu.",
+      "exampleOrig": "function setup() {\n  createCanvas(520, 360);\n}",
+      "exampleVi": "hàm khởi_động_vẽ() {\n  tạo_khung_vẽ(520, 360);\n}"
+    },
+    {
+      "orig": "draw",
+      "vi": "vẽ_khung_hình",
+      "group": "Vòng đời",
+      "note": "Hàm lặp liên tục (~60 khung/giây) để cập nhật chuyển động và vẽ lại khung hình.",
+      "exampleOrig": "function draw() {\n  background(15, 23, 42);\n}",
+      "exampleVi": "hàm vẽ_khung_hình() {\n  tô_nền(15, 23, 42);\n}"
+    },
+    {
+      "orig": "createCanvas",
+      "vi": "tạo_khung_vẽ",
+      "group": "Khung vẽ",
+      "note": "Tạo vùng vẽ Canvas của p5.js với chiều rộng w và chiều cao h (pixel).",
+      "exampleOrig": "createCanvas(520, 360);",
+      "exampleVi": "tạo_khung_vẽ(520, 360);"
+    },
+    {
+      "orig": "background",
+      "vi": "tô_nền",
+      "group": "Màu sắc",
+      "note": "Tô lại toàn bộ nền khung vẽ (có thể truyền RGB, HSB, hex hoặc độ trong suốt alpha để tạo vệt sáng).",
+      "exampleOrig": "background(15, 23, 42, 35);",
+      "exampleVi": "tô_nền(15, 23, 42, 35);"
+    },
+    {
+      "orig": "colorMode",
+      "vi": "hệ_màu",
+      "group": "Màu sắc",
+      "note": "Chọn hệ màu RGB hoặc HSB để dễ pha cầu vồng bằng góc sắc độ hue (0–360).",
+      "exampleOrig": "colorMode(HSB, 360, 100, 100, 100);",
+      "exampleVi": "hệ_màu(HSB, 360, 100, 100, 100);"
+    },
+    {
+      "orig": "fill",
+      "vi": "màu_tô",
+      "group": "Màu sắc",
+      "note": "Đặt màu tô bên trong cho các hình vẽ tiếp theo.",
+      "exampleOrig": "fill(200, 85, 95);",
+      "exampleVi": "màu_tô(200, 85, 95);"
+    },
+    {
+      "orig": "noFill",
+      "vi": "không_tô",
+      "group": "Màu sắc",
+      "note": "Tắt màu tô bên trong, chỉ vẽ đường viền.",
+      "exampleOrig": "noFill();",
+      "exampleVi": "không_tô();"
+    },
+    {
+      "orig": "stroke",
+      "vi": "màu_nét",
+      "group": "Màu sắc",
+      "note": "Đặt màu đường viền / nét vẽ.",
+      "exampleOrig": "stroke(200, 90, 100, 70);",
+      "exampleVi": "màu_nét(200, 90, 100, 70);"
+    },
+    {
+      "orig": "noStroke",
+      "vi": "không_viền",
+      "group": "Màu sắc",
+      "note": "Ẩn đường viền cho các hình vẽ tiếp theo.",
+      "exampleOrig": "noStroke();",
+      "exampleVi": "không_viền();"
+    },
+    {
+      "orig": "strokeWeight",
+      "vi": "độ_dày_nét",
+      "group": "Màu sắc",
+      "note": "Chỉnh độ dày nét vẽ theo đơn vị pixel.",
+      "exampleOrig": "strokeWeight(2.5);",
+      "exampleVi": "độ_dày_nét(2.5);"
+    },
+    {
+      "orig": "circle",
+      "vi": "hình_tròn",
+      "group": "Hình học",
+      "note": "Vẽ hình tròn tại tâm (x, y) với đường kính d.",
+      "exampleOrig": "circle(width / 2, height / 2, 80);",
+      "exampleVi": "hình_tròn(rộng_khung / 2, cao_khung / 2, 80);"
+    },
+    {
+      "orig": "ellipse",
+      "vi": "hình_elip",
+      "group": "Hình học",
+      "note": "Vẽ hình elip tại tâm (x, y) với chiều rộng w và chiều cao h.",
+      "exampleOrig": "ellipse(200, 150, 120, 60);",
+      "exampleVi": "hình_elip(200, 150, 120, 60);"
+    },
+    {
+      "orig": "rect",
+      "vi": "chữ_nhật",
+      "group": "Hình học",
+      "note": "Vẽ hình chữ nhật tại (x, y), rộng w, cao h, tùy chọn bo góc.",
+      "exampleOrig": "rect(40, 40, 120, 80, 12);",
+      "exampleVi": "chữ_nhật(40, 40, 120, 80, 12);"
+    },
+    {
+      "orig": "line",
+      "vi": "đoạn_thẳng",
+      "group": "Hình học",
+      "note": "Vẽ đoạn thẳng nối từ (x1, y1) đến (x2, y2).",
+      "exampleOrig": "line(0, 0, mouseX, mouseY);",
+      "exampleVi": "đoạn_thẳng(0, 0, chuột_x, chuột_y);"
+    },
+    {
+      "orig": "triangle",
+      "vi": "tam_giác",
+      "group": "Hình học",
+      "note": "Vẽ tam giác qua 3 đỉnh (x1,y1), (x2,y2), (x3,y3).",
+      "exampleOrig": "triangle(50, 100, 90, 20, 130, 100);",
+      "exampleVi": "tam_giác(50, 100, 90, 20, 130, 100);"
+    },
+    {
+      "orig": "translate",
+      "vi": "dời_gốc",
+      "group": "Biến đổi",
+      "note": "Dời gốc tọa độ (0, 0) sang điểm (x, y) trước khi vẽ.",
+      "exampleOrig": "translate(width / 2, height / 2);",
+      "exampleVi": "dời_gốc(rộng_khung / 2, cao_khung / 2);"
+    },
+    {
+      "orig": "rotate",
+      "vi": "xoay_khung",
+      "group": "Biến đổi",
+      "note": "Xoay hệ tọa độ quanh gốc hiện tại một góc tính bằng radian.",
+      "exampleOrig": "rotate(frameCount * 0.02);",
+      "exampleVi": "xoay_khung(số_khung * 0.02);"
+    },
+    {
+      "orig": "push",
+      "vi": "lưu_trạng_thái",
+      "group": "Biến đổi",
+      "note": "Lưu lại hệ tọa độ và màu sắc hiện tại trước khi biến đổi tạm thời.",
+      "exampleOrig": "push(); translate(100, 100); pop();",
+      "exampleVi": "lưu_trạng_thái(); dời_gốc(100, 100); trả_trạng_thái();"
+    },
+    {
+      "orig": "pop",
+      "vi": "trả_trạng_thái",
+      "group": "Biến đổi",
+      "note": "Khôi phục lại hệ tọa độ và màu sắc đã lưu bởi push().",
+      "exampleOrig": "pop();",
+      "exampleVi": "trả_trạng_thái();"
+    },
+    {
+      "orig": "map",
+      "vi": "ánh_xạ",
+      "group": "Toán học",
+      "note": "Quy đổi tuyến tính một giá trị từ khoảng [a, b] sang khoảng [c, d].",
+      "exampleOrig": "const r = map(mouseX, 0, width, 20, 160);",
+      "exampleVi": "hằng r = ánh_xạ(chuột_x, 0, rộng_khung, 20, 160);"
+    },
+    {
+      "orig": "noise",
+      "vi": "nhiễu_perlin",
+      "group": "Toán học",
+      "note": "Sinh giá trị nhiễu mượt Perlin trong khoảng [0, 1] cho mây, sóng và hiệu ứng tự nhiên.",
+      "exampleOrig": "const n = noise(x * 0.01, frameCount * 0.02);",
+      "exampleVi": "hằng n = nhiễu_perlin(x * 0.01, số_khung * 0.02);"
+    },
+    {
+      "orig": "random",
+      "vi": "ngẫu_nhiên_p5",
+      "group": "Toán học",
+      "note": "Sinh số ngẫu nhiên trong khoảng [min, max) hoặc chọn phần tử ngẫu nhiên từ mảng.",
+      "exampleOrig": "const x = random(0, width);",
+      "exampleVi": "hằng x = ngẫu_nhiên_p5(0, rộng_khung);"
+    },
+    {
+      "orig": "sin",
+      "vi": "hàm_sin",
+      "group": "Toán học",
+      "note": "Tính giá trị sin của góc radian (dùng tạo chuyển động sóng nhịp nhàng).",
+      "exampleOrig": "const y = sin(frameCount * 0.05) * 60;",
+      "exampleVi": "hằng y = hàm_sin(số_khung * 0.05) * 60;"
+    },
+    {
+      "orig": "cos",
+      "vi": "hàm_cos",
+      "group": "Toán học",
+      "note": "Tính giá trị cos của góc radian (kết hợp sin để vẽ đường tròn/xoắn ốc).",
+      "exampleOrig": "const x = cos(frameCount * 0.05) * 60;",
+      "exampleVi": "hằng x = hàm_cos(số_khung * 0.05) * 60;"
+    },
+    {
+      "orig": "width",
+      "vi": "rộng_khung",
+      "group": "Biến hệ thống",
+      "note": "Chiều rộng hiện tại của khung vẽ p5.js (pixel).",
+      "exampleOrig": "const cx = width / 2;",
+      "exampleVi": "hằng cx = rộng_khung / 2;"
+    },
+    {
+      "orig": "height",
+      "vi": "cao_khung",
+      "group": "Biến hệ thống",
+      "note": "Chiều cao hiện tại của khung vẽ p5.js (pixel).",
+      "exampleOrig": "const cy = height / 2;",
+      "exampleVi": "hằng cy = cao_khung / 2;"
+    },
+    {
+      "orig": "frameCount",
+      "vi": "số_khung",
+      "group": "Biến hệ thống",
+      "note": "Số thứ tự khung hình đã vẽ kể từ lúc chạy chương trình.",
+      "exampleOrig": "const angle = frameCount * 0.03;",
+      "exampleVi": "hằng goc = số_khung * 0.03;"
+    },
+    {
+      "orig": "mouseX",
+      "vi": "chuột_x",
+      "group": "Tương tác",
+      "note": "Tọa độ ngang (X) hiện tại của con trỏ chuột trên khung vẽ.",
+      "exampleOrig": "circle(mouseX, mouseY, 24);",
+      "exampleVi": "hình_tròn(chuột_x, chuột_y, 24);"
+    },
+    {
+      "orig": "mouseY",
+      "vi": "chuột_y",
+      "group": "Tương tác",
+      "note": "Tọa độ dọc (Y) hiện tại của con trỏ chuột trên khung vẽ.",
+      "exampleOrig": "circle(mouseX, mouseY, 24);",
+      "exampleVi": "hình_tròn(chuột_x, chuột_y, 24);"
+    },
+    {
+      "orig": "mousePressed",
+      "vi": "khi_nhấn_chuột_p5",
+      "group": "Tương tác",
+      "note": "Hàm sự kiện được p5.js tự gọi mỗi khi người dùng bấm chuột lên khung vẽ.",
+      "exampleOrig": "function mousePressed() {\n  background(15, 23, 42);\n}",
+      "exampleVi": "hàm khi_nhấn_chuột_p5() {\n  tô_nền(15, 23, 42);\n}"
+    },
+    {
+      "orig": "keyPressed",
+      "vi": "khi_gõ_phím_p5",
+      "group": "Tương tác",
+      "note": "Hàm sự kiện được p5.js tự gọi khi người dùng nhấn phím.",
+      "exampleOrig": "function keyPressed() {\n  background(0);\n}",
+      "exampleVi": "hàm khi_gõ_phím_p5() {\n  tô_nền(0);\n}"
+    },
+    {
+      "orig": "text",
+      "vi": "viết_chữ_p5",
+      "group": "Văn bản",
+      "note": "Hiển thị chuỗi văn bản tại tọa độ (x, y) trong khung vẽ p5.js.",
+      "exampleOrig": "text(\"Xin chào p5.js\", 20, 30);",
+      "exampleVi": "viết_chữ_p5(\"Xin chào p5.js\", 20, 30);"
+    },
+    {
+      "orig": "textSize",
+      "vi": "cỡ_chữ_p5",
+      "group": "Văn bản",
+      "note": "Đặt kích thước phông chữ (pixel) cho text().",
+      "exampleOrig": "textSize(16);",
+      "exampleVi": "cỡ_chữ_p5(16);"
+    },
+    {
+      "orig": "textAlign",
+      "vi": "căn_chữ_p5",
+      "group": "Văn bản",
+      "note": "Căn lề văn bản theo chiều ngang và dọc (LEFT, CENTER, RIGHT).",
+      "exampleOrig": "textAlign(CENTER, CENTER);",
+      "exampleVi": "căn_chữ_p5(CENTER, CENTER);"
+    }
+  ]
+}

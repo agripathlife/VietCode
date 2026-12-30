@@ -74,6 +74,7 @@ export default defineConfig(() => {
             '**/html.worker-*.js',
             '**/json.worker-*.js',
             '**/assets/aistudio/**',
+            '**/libs/**',
           ],
           runtimeCaching: [
             {
@@ -99,6 +100,21 @@ export default defineConfig(() => {
                 expiration: {
                   maxEntries: 60,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              // Cache các gói học tập (p5.js, Tone.js...) sau lần nạp đầu để chạy 100% offline
+              urlPattern: /\/libs\/.*\.js$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'vncode-learning-packs-v1',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 120,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],

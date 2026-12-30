@@ -25,18 +25,21 @@ import type { ThongTinBoNho } from './components/OverflowMenu';
 import { PreviewPane } from './components/PreviewPane';
 import { PWAUpdatePrompt } from './components/PWAUpdatePrompt';
 import { QuickOpenModal } from './components/QuickOpenModal';
+import { SampleLibraryModal, type LoadSamplesOptions } from './components/SampleLibraryModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { TerminalPanel } from './components/TerminalPanel';
 import { TopBar } from './components/TopBar';
 import { TuDienPanel } from './components/TuDienPanel';
 import { UrlImportModal } from './components/UrlImportModal';
-import { taoMauDaNgonNgu } from './data/mauDaNgonNgu';
-import { taoDuAnMau } from './data/mauDuAn';
+import { chuanHoaKhoaTepMau } from './data/danhMucMau';
 import { kiemTraCuPhapTrucTiep } from './editor/kiemTraCuPhap';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useSplitResize } from './hooks/useSplitResize';
+import { coPackTrucQuan, layPackTheoId, tachDanhSachPackTuMa } from './packs/packRegistry';
+import { layBanDoScriptDaNap, taiMaNguonCacGoi } from './packs/packLoader';
+import { bienDichTypeScriptSangJs } from './runtime/bienDichTypeScript';
 import { ganThuocTinhDongHtml } from './runtime/ganDongSoiHover';
-import { ghepTepWebCucBo } from './runtime/ghepDuAnWeb';
+import { ghepTepWebCucBo, timTepHtmlChu } from './runtime/ghepDuAnWeb';
 import { chayCodePython, daNapPyodide, dungPythonNgay } from './runtime/pyodideRunner';
 import {
   taoSrcDocHtml,
@@ -189,6 +192,7 @@ export default function App() {
   // Mobile view & modals
   const [mobileView, setMobileView] = useState<MobileView>('editor');
   const [githubModalOpen, setGithubModalOpen] = useState(false);
+  const [sampleLibraryOpen, setSampleLibraryOpen] = useState(false);
   const [urlModalOpen, setUrlModalOpen] = useState(false);
   const [quickOpenOpen, setQuickOpenOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -239,8 +243,17 @@ export default function App() {
 
   const isUniversalFile = Boolean(activeFile?.origin === 'universal' && activeFile.universalLang);
   const targetLang: TargetLang = activeFile?.targetLang ?? 'javascript';
+  const activePackIds = useMemo(
+    () => (activeFile && !activeFile.lazy ? tachDanhSachPackTuMa(activeFile.content) : []),
+    [activeFile]
+  );
+  const isVisualPackMode = coPackTrucQuan(activePackIds);
+  const linkedHostHtml = useMemo(
+    () => (activeFile && !activeFile.lazy ? timTepHtmlChu(activeFile, files) : undefined),
+    [activeFile, files]
+  );
   const layoutMode = xacDinhNhomBoCuc(targetLang, activeFile?.universalLang);
-  const isWebMode = layoutMode === 'web';
+  const isWebMode = layoutMode === 'web' || isVisualPackMode || Boolean(linkedHostHtml);
   const currentTerminalState = isWebMode ? webTerminalState : cliTerminalState;
   const setCurrentTerminalState = isWebMode ? setWebTerminalState : setCliTerminalState;
 
@@ -742,13 +755,15 @@ export default function App() {
           ? 'HTML/JS'
           : lang === 'javascript'
             ? 'JavaScript'
-            : lang === 'python'
-              ? 'Python'
-              : lang === 'rust'
-                ? 'Rust'
-                : lang === 'cpp'
-                  ? 'C++'
-                  : 'C';
+            : lang === 'typescript'
+              ? 'TypeScript'
+              : lang === 'python'
+                ? 'Python'
+                : lang === 'rust'
+                  ? 'Rust'
+                  : lang === 'cpp'
+                    ? 'C++'
+                    : 'C';
       themLog(
         'system',
         `Đã chuyển đầu ra của ${activeFile.name} sang ${label}. Xem mã tương ứng ở tab phụ Mã đích.`
@@ -766,7 +781,13 @@ export default function App() {
       if (!isVnFile) {
         const universalLang = nhanDienNgonNguTuTenFile(finalName);
         const mappedTarget: TargetLang =
-          universalLang === 'python' ? 'python' : universalLang === 'html' ? 'html' : 'javascript';
+          universalLang === 'python'
+            ? 'python'
+            : universalLang === 'typescript'
+              ? 'typescript'
+              : universalLang === 'html'
+                ? 'html'
+                : 'javascript';
         const starter =
           universalLang === 'rust'
             ? `fn main() {\n    println!("Xin chào từ Rust!");\n}\n`
@@ -776,9 +797,11 @@ export default function App() {
                 ? `#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Xin chào từ C++!" << endl;\n    return 0;\n}\n`
                 : universalLang === 'python'
                   ? `def main():\n    print("Xin chào từ Python!")\n\nmain()\n`
-                  : universalLang === 'css'
-                    ? `body {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 24px;\n  background: #0f172a;\n  color: #f8fafc;\n}\n`
-                    : `function main() {\n  console.log("Xin chào từ ${finalName}!");\n}\nmain();\n`;
+                  : universalLang === 'typescript'
+                    ? `interface LoiChao {\n  readonly nguoiNhan: string;\n}\n\nfunction chao(data: LoiChao): string {\n  return \`Xin chào \${data.nguoiNhan} từ TypeScript!\`;\n}\n\nconsole.log(chao({ nguoiNhan: "VNCODE" }));\n`
+                    : universalLang === 'css'
+                      ? `body {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 24px;\n  background: #0f172a;\n  color: #f8fafc;\n}\n`
+                      : `function main() {\n  console.log("Xin chào từ ${finalName}!");\n}\nmain();\n`;
 
         const newFile: ProjectFile = {
           id: `uni-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -804,9 +827,11 @@ export default function App() {
       const defaultContent =
         lang === 'python'
           ? `# Tệp Python mới: ${finalName}\nin_ra("Xin chào từ Python tiếng Việt!")\n`
-          : lang === 'html'
-            ? `<!tài_liệu trang_web>\n<trang_web ngôn_ngữ="vi">\n<đầu_trang>\n  <siêu_dữ_liệu bảng_mã="UTF-8" />\n  <tiêu_đề>${finalName}</tiêu_đề>\n  <định_dạng>\n    nội_dung_web {\n      cách_tính_khung: tính_cả_viền;\n      phông_chữ: system-ui, sans-serif;\n      đệm_trong: 24px;\n      nền: #0f172a;\n      màu_chữ: #f8fafc;\n    }\n  </định_dạng>\n</đầu_trang>\n<nội_dung_web>\n  <tiêu_đề_2>Xin chào từ ${finalName}</tiêu_đề_2>\n  <đoạn_văn>Tệp web tiếng Việt mới đã sẵn sàng để chỉnh sửa!</đoạn_văn>\n  <mã_lệnh>\n    in_ra("HTML/CSS/JS tiếng Việt đã chạy!");\n  </mã_lệnh>\n</nội_dung_web>\n</trang_web>\n`
-            : `// Tệp tiếng Việt phổ quát: ${finalName}\nhằng lời_chào = "Xin chào VNCODE!";\nin_ra(lời_chào);\n`;
+          : lang === 'typescript'
+            ? `// Tệp TypeScript tiếng Việt: ${finalName}\ngiao_diện HocVien {\n  chỉ_đọc id: kiểu_số;\n  tên: kiểu_chuỗi;\n}\n\nliệt_kê VaiTro {\n  HocVien = "hoc_vien",\n  QuanTri = "quan_tri",\n}\n\nhằng hv: HocVien = {\n  id: 1,\n  tên: "Minh",\n} thỏa_mãn HocVien;\n\nhàm chao_hoi(nguoi: HocVien): kiểu_chuỗi {\n  trả_về \`Xin chào \${nguoi.tên} (#\${nguoi.id}) - \${VaiTro.HocVien}\`;\n}\n\nin_ra(chao_hoi(hv));\n`
+            : lang === 'html'
+              ? `<!tài_liệu trang_web>\n<trang_web ngôn_ngữ="vi">\n<đầu_trang>\n  <siêu_dữ_liệu bảng_mã="UTF-8" />\n  <tiêu_đề>${finalName}</tiêu_đề>\n  <định_dạng>\n    nội_dung_web {\n      cách_tính_khung: tính_cả_viền;\n      phông_chữ: system-ui, sans-serif;\n      đệm_trong: 24px;\n      nền: #0f172a;\n      màu_chữ: #f8fafc;\n    }\n  </định_dạng>\n</đầu_trang>\n<nội_dung_web>\n  <tiêu_đề_2>Xin chào từ ${finalName}</tiêu_đề_2>\n  <đoạn_văn>Tệp web tiếng Việt mới đã sẵn sàng để chỉnh sửa!</đoạn_văn>\n  <mã_lệnh>\n    in_ra("HTML/CSS/JS tiếng Việt đã chạy!");\n  </mã_lệnh>\n</nội_dung_web>\n</trang_web>\n`
+              : `// Tệp tiếng Việt phổ quát: ${finalName}\nhằng lời_chào = "Xin chào VNCODE!";\nin_ra(lời_chào);\n`;
 
       const newFile: ProjectFile = {
         id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -851,15 +876,17 @@ export default function App() {
         ? suyLuanNgonNguTuTenFile(newName)
         : universalLang === 'python'
           ? 'python'
-          : universalLang === 'html'
-            ? 'html'
-            : universalLang === 'cpp'
-              ? 'cpp'
-              : universalLang === 'c'
-                ? 'c'
-                : universalLang === 'rust'
-                  ? 'rust'
-                  : 'javascript';
+          : universalLang === 'typescript'
+            ? 'typescript'
+            : universalLang === 'html'
+              ? 'html'
+              : universalLang === 'cpp'
+                ? 'cpp'
+                : universalLang === 'c'
+                  ? 'c'
+                  : universalLang === 'rust'
+                    ? 'rust'
+                    : 'javascript';
       setFiles((prev) =>
         prev.map((f) =>
           f.id === id
@@ -957,17 +984,8 @@ export default function App() {
   }, [files.length, resetLocalWorkspaceState]);
 
   const handleRestoreSamples = useCallback(() => {
-    const mau = taoDuAnMau();
-    setFiles(mau);
-    setOpenIds([mau[0].id]);
-    setActiveId(mau[0].id);
-    setCodeViewMode('vi');
-    setEditorSubTab('edit');
-    setHasRunOnce(false);
-    setSrcDoc('');
-    setHoveredLine(null);
-    themLog('system', `Đã nạp lại ${mau.length} tệp dự án mẫu.`);
-  }, [themLog]);
+    setSampleLibraryOpen(true);
+  }, []);
 
   const apDungNhapTep = useCallback(
     (
@@ -1049,29 +1067,87 @@ export default function App() {
     [xuLyNhapCoKiemTraTrung]
   );
 
-  const handleLoadOfflineSamples = useCallback(() => {
-    const samples = taoMauDaNgonNgu();
-    const existingNames = new Set(files.filter((f) => f.folder === 'da_ngon_ngu').map((f) => f.name));
-    const fresh = samples.filter((s) => !existingNames.has(s.name));
-    if (fresh.length === 0) {
-      const rustFile = files.find((f) => f.folder === 'da_ngon_ngu' && f.name === 'xin_chao.rs');
-      if (rustFile) {
-        setActiveId(rustFile.id);
-        setOpenIds((prev) => (prev.includes(rustFile.id) ? prev : [...prev, rustFile.id]));
+  const handleLoadSamples = useCallback(
+    (samples: ProjectFile[], options?: LoadSamplesOptions) => {
+      if (samples.length === 0) return;
+      const overwrite = options?.overwrite ?? false;
+      const openFirst = options?.openFirst ?? true;
+      const now = Date.now();
+
+      const nextFiles = [...files];
+      const indexByKey = new Map<string, number>();
+      nextFiles.forEach((f, idx) => {
+        indexByKey.set(chuanHoaKhoaTepMau(f), idx);
+      });
+
+      let addedCount = 0;
+      let updatedCount = 0;
+      let firstTargetId: string | null = null;
+
+      for (const sample of samples) {
+        const key = chuanHoaKhoaTepMau(sample);
+        const existingIdx = indexByKey.get(key);
+        if (existingIdx !== undefined) {
+          const existing = nextFiles[existingIdx];
+          if (overwrite && existing.content !== sample.content) {
+            nextFiles[existingIdx] = {
+              ...existing,
+              content: sample.content,
+              targetLang: sample.targetLang,
+              universalLang: sample.universalLang,
+              origin: sample.origin,
+              lazy: false,
+              updatedAt: now,
+            };
+            updatedCount += 1;
+          }
+          if (!firstTargetId) firstTargetId = existing.id;
+        } else {
+          const cloned: ProjectFile = {
+            ...sample,
+            id: `${sample.id}-${now}-${addedCount}`,
+            updatedAt: now,
+          };
+          indexByKey.set(key, nextFiles.length);
+          nextFiles.push(cloned);
+          addedCount += 1;
+          if (!firstTargetId) firstTargetId = cloned.id;
+        }
+      }
+
+      if (addedCount > 0 || updatedCount > 0) {
+        setFiles(nextFiles);
+      }
+
+      if (openFirst && firstTargetId) {
+        if (firstTargetId !== activeId) {
+          setHasRunOnce(false);
+          setSrcDoc('');
+          setHoveredLine(null);
+        }
+        setOpenIds((prev) => (prev.includes(firstTargetId!) ? prev : [...prev, firstTargetId!]));
+        setActiveId(firstTargetId);
         setCodeViewMode('vi');
         setEditorSubTab('edit');
+        setMobileView('editor');
       }
-      themLog(
-        'info',
-        'Bộ mẫu đa ngôn ngữ (Rust, C, C++, TS, SQL, Go, Shell, Kotlin) đã có sẵn trong thư mục da_ngon_ngu.'
-      );
-      return;
-    }
-    handleImportUniversalFiles(
-      fresh,
-      `Đã nạp ${fresh.length} tệp mẫu đa ngôn ngữ (Rust, C, C++, TS, SQL, Go, Shell, Kotlin) vào thư mục da_ngon_ngu/.`
-    );
-  }, [files, handleImportUniversalFiles, themLog]);
+
+      const parts: string[] = [];
+      if (addedCount > 0) parts.push(`thêm mới ${addedCount} tệp`);
+      if (updatedCount > 0) parts.push(`cập nhật ${updatedCount} tệp`);
+      const label = options?.label ? ` (${options.label})` : '';
+      if (parts.length > 0) {
+        themLog('system', `Kho mẫu: đã ${parts.join(', ')}${label}.`);
+      } else {
+        themLog('info', `Kho mẫu: các tệp${label} đã có sẵn trong dự án.`);
+      }
+    },
+    [activeId, files, themLog]
+  );
+
+  const handleLoadOfflineSamples = useCallback(() => {
+    setSampleLibraryOpen(true);
+  }, []);
 
   const handleExportZip = useCallback(async () => {
     if (files.length === 0) {
@@ -1124,9 +1200,11 @@ export default function App() {
           const mappedTarget: TargetLang =
             universalLang === 'python'
               ? 'python'
-              : universalLang === 'html' || universalLang === 'css'
-                ? 'html'
-                : 'javascript';
+              : universalLang === 'typescript'
+                ? 'typescript'
+                : universalLang === 'html' || universalLang === 'css'
+                  ? 'html'
+                  : 'javascript';
           return { ...f, origin: 'universal' as const, universalLang, targetLang: mappedTarget };
         });
 
@@ -1258,6 +1336,79 @@ export default function App() {
     runLogCountRef.current = 0;
     runLogCappedRef.current = false;
 
+    // Nếu đang mở CSS/JS/TS được nhúng trong tệp HTML chủ (như web_nhieu_tep/index.html)
+    // thì tự chạy trang chủ và ghép đủ toàn bộ tài nguyên giống VS Code Live Server!
+    if (linkedHostHtml) {
+      const isHostUniversal = linkedHostHtml.origin === 'universal' && Boolean(linkedHostHtml.universalLang);
+      const hostTranspiled = isHostUniversal
+        ? null
+        : transpileVietnamese(linkedHostHtml.content, 'html', identifierMode);
+      const hostCode = isHostUniversal ? linkedHostHtml.content : hostTranspiled!.code;
+      const hostLineMapArr = hostTranspiled?.lineMap?.length
+        ? (() => {
+            const arr: number[] = [];
+            for (const entry of hostTranspiled.lineMap) {
+              if (entry.targetLine >= 1 && entry.sourceLine >= 1) {
+                arr[entry.targetLine - 1] = entry.sourceLine;
+              }
+            }
+            return arr;
+          })()
+        : undefined;
+      const hostLabel = linkedHostHtml.folder
+        ? `${linkedHostHtml.folder}/${linkedHostHtml.name}`
+        : linkedHostHtml.name;
+      themLog('system', `▶ Chạy trang chủ ${hostLabel} (từ tệp liên kết ${activeFile.name})`);
+
+      const tagged = ganThuocTinhDongHtml(hostCode, hostLineMapArr);
+      const bundled = ghepTepWebCucBo(tagged.html, linkedHostHtml, files, identifierMode);
+      const totalInlined = bundled.inlinedCss.length + bundled.inlinedJs.length;
+      if (totalInlined > 0) {
+        const parts = [...bundled.inlinedCss, ...bundled.inlinedJs];
+        themLog(
+          'system',
+          `Đã tự ghép ${totalInlined} tệp cục bộ: ${parts.join(', ')}`
+        );
+      }
+      if (bundled.missingRefs.length > 0) {
+        themLog(
+          'warn',
+          `Không tìm thấy tệp tham chiếu trong dự án: ${bundled.missingRefs.join(', ')}`
+        );
+      }
+      setHoveredLine(null);
+      lastLiveErrorRef.current = '';
+      lastLiveSignatureRef.current = [
+        activeFile.id,
+        linkedHostHtml.id,
+        identifierMode,
+        activeFile.content,
+        linkedHostHtml.content,
+        ...files
+          .filter((f) => f.id !== activeFile.id && f.id !== linkedHostHtml.id)
+          .map((f) => `${f.id}:${f.updatedAt}`),
+      ].join('|');
+      const packLoad = await taiMaNguonCacGoi(bundled.detectedPacks);
+      if (activeRunIdRef.current !== runId) return;
+      for (const id of packLoad.newlyLoaded) {
+        themLog('system', `Đã nạp gói ${layPackTheoId(id)?.label ?? id} (đã lưu đệm offline).`);
+      }
+      for (const err of packLoad.errors) {
+        themLog('error', err.message);
+      }
+      setSrcDoc(
+        taoSrcDocHtml(bundled.html, runId, {
+          inspectHover: inspectHoverRef.current,
+          outlineAll: outlineAllRef.current,
+          packIds: bundled.detectedPacks,
+          externalPackScripts: packLoad.scripts,
+        })
+      );
+      setIframeKey((k) => k + 1);
+      if (window.innerWidth < 1024) setMobileView('preview');
+      return;
+    }
+
     // Luôn tính mã mới trực tiếp từ nội dung hiện tại để Ctrl+Enter ngay sau khi gõ không chạy mã cũ
     const freshTranspiled = isUniversalFile
       ? null
@@ -1267,7 +1418,13 @@ export default function App() {
     const runLabel = isUniversalFile
       ? `Chạy mã gốc ${activeFile.name}`
       : `Chạy ${activeFile.name} (${
-          targetLang === 'python' ? 'Python' : targetLang === 'html' ? 'HTML/JS' : 'JavaScript'
+          targetLang === 'python'
+            ? 'Python'
+            : targetLang === 'typescript'
+              ? 'TypeScript'
+              : targetLang === 'html'
+                ? 'HTML/JS'
+                : 'JavaScript'
         })`;
 
     themLog('system', `▶ ${runLabel}`);
@@ -1343,10 +1500,20 @@ export default function App() {
         activeFile.content,
         ...files.filter((f) => f.id !== activeFile.id).map((f) => `${f.id}:${f.updatedAt}`),
       ].join('|');
+      const packLoad = await taiMaNguonCacGoi(bundled.detectedPacks);
+      if (activeRunIdRef.current !== runId) return;
+      for (const id of packLoad.newlyLoaded) {
+        themLog('system', `Đã nạp gói ${layPackTheoId(id)?.label ?? id} (đã lưu đệm offline).`);
+      }
+      for (const err of packLoad.errors) {
+        themLog('error', err.message);
+      }
       setSrcDoc(
         taoSrcDocHtml(bundled.html, runId, {
           inspectHover: inspectHoverRef.current,
           outlineAll: outlineAllRef.current,
+          packIds: bundled.detectedPacks,
+          externalPackScripts: packLoad.scripts,
         })
       );
       setIframeKey((k) => k + 1);
@@ -1354,17 +1521,66 @@ export default function App() {
       return;
     }
 
-    // JavaScript thuần (chạy sandbox ẩn để stream console.log/error vào Terminal song song)
-    setSrcDoc(taoSrcDocJavaScript(codeToRun, runId));
+    // TypeScript: biên dịch sang JS ngay trên trình duyệt bằng Sucrase trước khi chạy sandbox
+    const isTsRun =
+      targetLang === 'typescript' ||
+      (isUniversalFile && activeFile.universalLang === 'typescript');
+    if (isTsRun) {
+      const compiled = bienDichTypeScriptSangJs(codeToRun, {
+        jsx: /\.tsx(\.vn)?$/i.test(activeFile.name),
+      });
+      if (!compiled.ok) {
+        themLog('error', compiled.message, compiled.line, activeFile.name);
+        if (window.innerWidth < 1024) setMobileView(isVisualPackMode ? 'preview' : 'terminal');
+        return;
+      }
+      const packLoad = await taiMaNguonCacGoi(activePackIds);
+      if (activeRunIdRef.current !== runId) return;
+      for (const id of packLoad.newlyLoaded) {
+        themLog('system', `Đã nạp gói ${layPackTheoId(id)?.label ?? id} (đã lưu đệm offline).`);
+      }
+      for (const err of packLoad.errors) {
+        themLog('error', err.message);
+      }
+      setSrcDoc(
+        taoSrcDocJavaScript(compiled.code, runId, {
+          isTypeScript: true,
+          packIds: activePackIds,
+          externalPackScripts: packLoad.scripts,
+        })
+      );
+      setIframeKey((k) => k + 1);
+      if (window.innerWidth < 1024) setMobileView(isVisualPackMode ? 'preview' : 'terminal');
+      return;
+    }
+
+    // JavaScript thuần (khi có gói trực quan như canvas_audio, p5, tone sẽ hiện thẳng Live Preview)
+    const packLoad = await taiMaNguonCacGoi(activePackIds);
+    if (activeRunIdRef.current !== runId) return;
+    for (const id of packLoad.newlyLoaded) {
+      themLog('system', `Đã nạp gói ${layPackTheoId(id)?.label ?? id} (đã lưu đệm offline).`);
+    }
+    for (const err of packLoad.errors) {
+      themLog('error', err.message);
+    }
+    setSrcDoc(
+      taoSrcDocJavaScript(codeToRun, runId, {
+        packIds: activePackIds,
+        externalPackScripts: packLoad.scripts,
+      })
+    );
     setIframeKey((k) => k + 1);
-    if (window.innerWidth < 1024) setMobileView('terminal');
+    if (window.innerWidth < 1024) setMobileView(isVisualPackMode ? 'preview' : 'terminal');
   }, [
     activeFile,
+    activePackIds,
     cliTerminalState,
     files,
     identifierMode,
     isUniversalFile,
+    isVisualPackMode,
     isWebMode,
+    linkedHostHtml,
     targetLang,
     transpiled.warnings,
     themLog,
@@ -1392,17 +1608,30 @@ export default function App() {
     );
   }, [isRunningPython, themLog]);
 
-  // Live Reload có debounce 500ms cho HTML/JS: CHỈ hoạt động sau khi người dùng đã bấm Chạy
-  // và tự tạm dừng khi bấm Dừng; giữ nguyên khung xem trước cũ nếu đang gõ dở cú pháp lỗi.
+  // Live Reload có debounce 500ms cho HTML/JS (kể cả khi đang sửa tệp CSS/JS/TS liên kết tới index.html):
+  // CHỈ hoạt động sau khi người dùng đã bấm Chạy và tự tạm dừng khi bấm Dừng.
   const liveReloadSignature = useMemo(() => {
-    if (!hasRunOnce || targetLang !== 'html' || isExternalRuntime || !activeFile) return '';
+    if (!hasRunOnce || isExternalRuntime || !activeFile) return '';
+    if (targetLang !== 'html' && !linkedHostHtml) return '';
+    if (linkedHostHtml) {
+      return [
+        activeFile.id,
+        linkedHostHtml.id,
+        identifierMode,
+        activeFile.content,
+        linkedHostHtml.content,
+        ...files
+          .filter((f) => f.id !== activeFile.id && f.id !== linkedHostHtml.id)
+          .map((f) => `${f.id}:${f.updatedAt}`),
+      ].join('|');
+    }
     return [
       activeFile.id,
       identifierMode,
       activeFile.content,
       ...files.filter((f) => f.id !== activeFile.id).map((f) => `${f.id}:${f.updatedAt}`),
     ].join('|');
-  }, [hasRunOnce, targetLang, isExternalRuntime, activeFile, identifierMode, files]);
+  }, [hasRunOnce, targetLang, linkedHostHtml, isExternalRuntime, activeFile, identifierMode, files]);
 
   useEffect(() => {
     if (!liveReloadSignature || !activeFile) return;
@@ -1410,10 +1639,14 @@ export default function App() {
 
     const timer = window.setTimeout(() => {
       try {
-        const freshTranspiled = isUniversalFile
+        const hostFile = linkedHostHtml ?? activeFile;
+        const isHostUniversal = linkedHostHtml
+          ? hostFile.origin === 'universal' && Boolean(hostFile.universalLang)
+          : isUniversalFile;
+        const freshTranspiled = isHostUniversal
           ? null
-          : transpileVietnamese(activeFile.content, 'html', identifierMode);
-        const codeToRun = isUniversalFile ? activeFile.content : freshTranspiled!.code;
+          : transpileVietnamese(hostFile.content, 'html', identifierMode);
+        const codeToRun = isHostUniversal ? hostFile.content : freshTranspiled!.code;
         const syntaxProblem = timLoiChanLiveReload(codeToRun);
         if (syntaxProblem) {
           if (lastLiveErrorRef.current !== syntaxProblem) {
@@ -1436,7 +1669,7 @@ export default function App() {
           : undefined;
 
         const tagged = ganThuocTinhDongHtml(codeToRun, lineMapArr);
-        const bundled = ghepTepWebCucBo(tagged.html, activeFile, files, identifierMode);
+        const bundled = ghepTepWebCucBo(tagged.html, hostFile, files, identifierMode);
 
         const nextRunId = `live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         activeRunIdRef.current = nextRunId;
@@ -1449,6 +1682,8 @@ export default function App() {
           taoSrcDocHtml(bundled.html, nextRunId, {
             inspectHover: inspectHoverRef.current,
             outlineAll: outlineAllRef.current,
+            packIds: bundled.detectedPacks,
+            externalPackScripts: layBanDoScriptDaNap(bundled.detectedPacks),
           })
         );
         setIframeKey((k) => k + 1);
@@ -1463,7 +1698,7 @@ export default function App() {
     }, 500);
 
     return () => window.clearTimeout(timer);
-  }, [liveReloadSignature, activeFile, files, identifierMode, isUniversalFile, themLog]);
+  }, [liveReloadSignature, activeFile, linkedHostHtml, files, identifierMode, isUniversalFile, themLog]);
 
   // Tự động mở Live Preview ngay sau khi nhập website từ URL/HTML (nếu người dùng bật tùy chọn)
   useEffect(() => {
@@ -1714,6 +1949,7 @@ export default function App() {
                     onImportFiles={handleImportDeviceFiles}
                     onOpenGitHub={() => setGithubModalOpen(true)}
                     onOpenUrlImport={() => setUrlModalOpen(true)}
+                    onOpenSampleLibrary={() => setSampleLibraryOpen(true)}
                     onRequestClearProject={() => setClearProjectConfirmOpen(true)}
                     onRestoreSamples={handleRestoreSamples}
                     onIdentifierModeChange={setIdentifierMode}
@@ -1779,6 +2015,7 @@ export default function App() {
                   onImportFiles={handleImportDeviceFiles}
                   onOpenGitHub={() => setGithubModalOpen(true)}
                   onOpenUrlImport={() => setUrlModalOpen(true)}
+                  onOpenSampleLibrary={() => setSampleLibraryOpen(true)}
                   onRequestClearProject={() => setClearProjectConfirmOpen(true)}
                   onRestoreSamples={handleRestoreSamples}
                   onIdentifierModeChange={setIdentifierMode}
@@ -1925,6 +2162,7 @@ export default function App() {
                   inspectHover={inspectHover}
                   outlineAll={outlineAll}
                   hoveredLine={hoveredLine}
+                  isLinkedHtmlPreview={Boolean(linkedHostHtml)}
                   iframeRef={previewIframeRef}
                   onToggleInspectHover={handleToggleInspectHover}
                   onToggleOutlineAll={handleToggleOutlineAll}
@@ -2000,6 +2238,7 @@ export default function App() {
                     inspectHover={inspectHover}
                     outlineAll={outlineAll}
                     hoveredLine={hoveredLine}
+                    isLinkedHtmlPreview={Boolean(linkedHostHtml)}
                     iframeRef={previewIframeRef}
                     onToggleInspectHover={handleToggleInspectHover}
                     onToggleOutlineAll={handleToggleOutlineAll}
@@ -2039,17 +2278,21 @@ export default function App() {
           )}
         </div>
 
-        {/* Sandbox ẩn dành cho JavaScript thuần trên desktop (chỉ 1 iframe duy nhất) */}
-        {isDesktop && !isWebMode && !isExternalRuntime && targetLang === 'javascript' && hasRunOnce && (
-          <iframe
-            key={iframeKey}
-            title="JavaScript Sandbox VNCODE"
-            sandbox="allow-scripts"
-            srcDoc={srcDoc}
-            data-testid="js-hidden-sandbox"
-            className="hidden"
-          />
-        )}
+        {/* Sandbox ẩn dành cho JavaScript / TypeScript thuần trên desktop (chỉ 1 iframe duy nhất) */}
+        {isDesktop &&
+          !isWebMode &&
+          !isExternalRuntime &&
+          (targetLang === 'javascript' || targetLang === 'typescript') &&
+          hasRunOnce && (
+            <iframe
+              key={iframeKey}
+              title={targetLang === 'typescript' ? 'TypeScript Sandbox VNCODE' : 'JavaScript Sandbox VNCODE'}
+              sandbox="allow-scripts"
+              srcDoc={srcDoc}
+              data-testid="js-hidden-sandbox"
+              className="hidden"
+            />
+          )}
 
         {/* Chế độ Web (HTML/JS) trên desktop: Terminal mỏng dưới đáy (mặc định thu gọn, KHÔNG tự bung) */}
         {isWebMode && (
@@ -2193,6 +2436,18 @@ export default function App() {
         onClose={() => setGithubModalOpen(false)}
         onImportFiles={handleImportUniversalFiles}
         onLoadOfflineSamples={handleLoadOfflineSamples}
+      />
+
+      <SampleLibraryModal
+        open={sampleLibraryOpen}
+        files={files}
+        onClose={() => setSampleLibraryOpen(false)}
+        onLoadSamples={handleLoadSamples}
+        onOpenExistingFile={(fileId) => {
+          handleSelectFile(fileId);
+          setEditorSubTab('edit');
+          setMobileView('editor');
+        }}
       />
 
       <UrlImportModal

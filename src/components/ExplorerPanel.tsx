@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   FileCode2,
   FilePlus2,
   FileText,
@@ -39,6 +40,7 @@ interface ExplorerPanelProps {
   onImportFiles: (files: File[]) => void;
   onOpenGitHub: () => void;
   onOpenUrlImport: () => void;
+  onOpenSampleLibrary: () => void;
   onRequestClearProject: () => void;
   onRestoreSamples: () => void;
   onIdentifierModeChange: (mode: IdentifierMode) => void;
@@ -51,7 +53,7 @@ function layBieuTuongFile(lang: TargetLang, universalLang?: UniversalLang) {
   if (lang === 'c' || lang === 'cpp' || universalLang === 'c' || universalLang === 'cpp') {
     return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />;
   }
-  if (universalLang === 'typescript') {
+  if (lang === 'typescript' || universalLang === 'typescript') {
     return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />;
   }
   if (lang === 'python' || universalLang === 'python') {
@@ -88,6 +90,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
   onImportFiles,
   onOpenGitHub,
   onOpenUrlImport,
+  onOpenSampleLibrary,
   onRequestClearProject,
   onRestoreSamples,
   onIdentifierModeChange,
@@ -290,9 +293,19 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
           </button>
           <button
             type="button"
+            onClick={onOpenSampleLibrary}
+            aria-label="Mở kho mẫu (Nạp mẫu)"
+            data-testid="open-sample-library-btn"
+            title="Nạp mẫu (Cơ bản .vn, 8 ngôn ngữ gốc, Web nhiều tệp, Gói học tập)"
+            className="rounded p-1 text-amber-400 transition-colors hover:bg-[#262a35] hover:text-amber-300"
+          >
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             onClick={onOpenGitHub}
-            aria-label="Mở dự án GitHub hoặc nạp mẫu đa ngôn ngữ (Rust, C, C++, TS, SQL, Go, Shell, Kotlin)"
-            title="Mở repo GitHub / Mẫu đa ngôn ngữ"
+            aria-label="Mở dự án từ GitHub"
+            title="Mở repo GitHub công khai"
             className="rounded p-1 text-blue-400 transition-colors hover:bg-[#262a35] hover:text-blue-300"
           >
             <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
@@ -534,10 +547,10 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
               type="button"
               data-testid="restore-samples-btn"
               onClick={onRestoreSamples}
-              className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-gray-400 transition-colors hover:bg-[#20232d] hover:text-gray-200"
+              className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-amber-300 transition-colors hover:bg-[#20232d] hover:text-amber-200"
             >
               <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span>Nạp lại dự án mẫu</span>
+              <span>Mở kho Nạp mẫu</span>
             </button>
           </div>
         )}

@@ -151,6 +151,41 @@ test('traCuuTooltipTuDienMaGoc tra cứu ngược sang giải thích tiếng Vi�
   assert.ok(tsConst);
   assert.equal(tsConst.vi, 'hằng');
 
+  const tsKeyof = traCuuTooltipTuDienMaGoc(
+    { word: 'keyof', isInsideTag: false, isAfterColon: false },
+    'typescript'
+  );
+  assert.ok(tsKeyof);
+  assert.equal(tsKeyof.vi, 'khóa_của');
+
+  const tsSatisfies = traCuuTooltipTuDienMaGoc(
+    { word: 'satisfies', isInsideTag: false, isAfterColon: false },
+    'typescript'
+  );
+  assert.ok(tsSatisfies);
+  assert.equal(tsSatisfies.vi, 'thỏa_mãn');
+
+  const tsUnknown = traCuuTooltipTuDienMaGoc(
+    { word: 'unknown', isInsideTag: false, isAfterColon: false },
+    'typescript'
+  );
+  assert.ok(tsUnknown);
+  assert.equal(tsUnknown.vi, 'chưa_rõ');
+
+  const tsRecord = traCuuTooltipTuDienMaGoc(
+    { word: 'Record', isInsideTag: false, isAfterColon: false },
+    'typescript'
+  );
+  assert.ok(tsRecord);
+  assert.equal(tsRecord.vi, 'Bản_Ghi');
+
+  const tsLog = traCuuTooltipTuDienMaGoc(
+    { word: 'log', isInsideTag: false, isAfterColon: false, dottedWord: 'console.log' },
+    'typescript'
+  );
+  assert.ok(tsLog);
+  assert.equal(tsLog.vi, 'in_ra');
+
   const dotted = tachBieuThucCham('  console.log("hi");', 11);
   assert.equal(dotted, 'console.log');
   const jsLog = traCuuTooltipTuDienMaGoc(

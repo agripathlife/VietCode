@@ -14,7 +14,8 @@ interface CliRuntimeBannerProps {
 }
 
 function tenFileDichMau(activeFileName: string, targetLang: TargetLang): string {
-  const base = activeFileName.replace(/(\.(py|html|rs|cpp|c))?\.vn$/i, '') || 'chuong_trinh';
+  const base = activeFileName.replace(/(\.(py|html|tsx?|rs|cpp|c))?\.vn$/i, '') || 'chuong_trinh';
+  if (targetLang === 'typescript') return `${base}.ts`;
   if (targetLang === 'rust') return `${base}.rs`;
   if (targetLang === 'c') return `${base}.c`;
   if (targetLang === 'cpp') return `${base}.cpp`;

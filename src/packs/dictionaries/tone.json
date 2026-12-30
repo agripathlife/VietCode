@@ -1,0 +1,252 @@
+{
+  "id": "tone",
+  "label": "Tone.js (Âm nhạc & Synth)",
+  "shortLabel": "Tone.js",
+  "description": "Thư viện tổng hợp âm thanh, bộ hiệu ứng Reverb/Delay và bộ đếm nhịp (sequencer) chạy offline từ bộ đệm cục bộ.",
+  "isVisual": true,
+  "isLazyLib": true,
+  "libPath": "./libs/Tone.js",
+  "keywords": [
+    {
+      "orig": "Tone",
+      "vi": "Âm_Nhạc",
+      "group": "Nhân Tone.js",
+      "note": "Đối tượng không gian tên chính chứa toàn bộ nhạc cụ, hiệu ứng và bộ đếm nhịp của Tone.js.",
+      "exampleOrig": "await Tone.start();",
+      "exampleVi": "chờ Âm_Nhạc.start();"
+    },
+    {
+      "orig": "PolySynth",
+      "vi": "Tổng_Hợp_Đa_Âm",
+      "group": "Nhạc cụ",
+      "note": "Bộ tổng hợp đa âm (phát nhiều nốt cùng lúc để đánh hợp âm dày).",
+      "exampleOrig": "const synth = new Tone.PolySynth(Tone.Synth).toDestination();",
+      "exampleVi": "hằng đàn = tạo_mới Âm_Nhạc.PolySynth(Âm_Nhạc.Synth).toDestination();"
+    },
+    {
+      "orig": "Synth",
+      "vi": "Tổng_Hợp_Đơn",
+      "group": "Nhạc cụ",
+      "note": "Nhạc cụ tổng hợp cơ bản gồm 1 bộ dao động (oscillator) + bao âm ADSR.",
+      "exampleOrig": "const synth = new Tone.Synth().toDestination();",
+      "exampleVi": "hằng đàn = tạo_mới Âm_Nhạc.Synth().toDestination();"
+    },
+    {
+      "orig": "FMSynth",
+      "vi": "Tổng_Hợp_FM",
+      "group": "Nhạc cụ",
+      "note": "Tổng hợp điều biến tần số (tạo tiếng chuông, đàn điện Rhodes, âm kim loại sáng).",
+      "exampleOrig": "const ep = new Tone.FMSynth().toDestination();",
+      "exampleVi": "hằng đàn = tạo_mới Âm_Nhạc.FMSynth().toDestination();"
+    },
+    {
+      "orig": "AMSynth",
+      "vi": "Tổng_Hợp_AM",
+      "group": "Nhạc cụ",
+      "note": "Tổng hợp điều biến biên độ tạo âm sắc mềm, run nhẹ.",
+      "exampleOrig": "const pad = new Tone.AMSynth().toDestination();",
+      "exampleVi": "hằng đàn = tạo_mới Âm_Nhạc.AMSynth().toDestination();"
+    },
+    {
+      "orig": "MembraneSynth",
+      "vi": "Trống_Màng",
+      "group": "Nhạc cụ",
+      "note": "Tổng hợp tiếng trống kick/tom nhờ trượt tần số nhanh.",
+      "exampleOrig": "const kick = new Tone.MembraneSynth().toDestination();",
+      "exampleVi": "hằng trống = tạo_mới Âm_Nhạc.MembraneSynth().toDestination();"
+    },
+    {
+      "orig": "PluckSynth",
+      "vi": "Đàn_Gảy",
+      "group": "Nhạc cụ",
+      "note": "Mô phỏng dây đàn gảy (guitar/harp) theo thuật toán Karplus-Strong.",
+      "exampleOrig": "const guitar = new Tone.PluckSynth().toDestination();",
+      "exampleVi": "hằng đàn = tạo_mới Âm_Nhạc.PluckSynth().toDestination();"
+    },
+    {
+      "orig": "Reverb",
+      "vi": "Vang_Phòng",
+      "group": "Hiệu ứng",
+      "note": "Hiệu ứng vang không gian giúp tiếng đàn/hợp âm sâu và ấm như trong phòng hòa nhạc.",
+      "exampleOrig": "const reverb = new Tone.Reverb({ decay: 2.8, wet: 0.3 }).toDestination();",
+      "exampleVi": "hằng vang = tạo_mới Âm_Nhạc.Reverb({ decay: 2.8, wet: 0.3 }).toDestination();"
+    },
+    {
+      "orig": "FeedbackDelay",
+      "vi": "Vọng_Lặp",
+      "group": "Hiệu ứng",
+      "note": "Hiệu ứng echo/vọng lặp theo nhịp nhạc (vd: \"8n\" là móc đơn).",
+      "exampleOrig": "const delay = new Tone.FeedbackDelay(\"8n\", 0.32);",
+      "exampleVi": "hằng vọng = tạo_mới Âm_Nhạc.FeedbackDelay(\"8n\", 0.32);"
+    },
+    {
+      "orig": "Filter",
+      "vi": "Bộ_Lọc_Tần",
+      "group": "Hiệu ứng",
+      "note": "Lọc tần số (lowpass/highpass/bandpass) để làm âm thanh ấm hơn hoặc sắc hơn.",
+      "exampleOrig": "const filter = new Tone.Filter(1800, \"lowpass\");",
+      "exampleVi": "hằng lọc = tạo_mới Âm_Nhạc.Filter(1800, \"lowpass\");"
+    },
+    {
+      "orig": "Chorus",
+      "vi": "Hợp_Xướng",
+      "group": "Hiệu ứng",
+      "note": "Nhân đôi nhẹ tín hiệu với độ trễ dao động giúp tiếng đàn dày và rộng.",
+      "exampleOrig": "const chorus = new Tone.Chorus(3.5, 2.5, 0.4).start();",
+      "exampleVi": "hằng hợp = tạo_mới Âm_Nhạc.Chorus(3.5, 2.5, 0.4).start();"
+    },
+    {
+      "orig": "Volume",
+      "vi": "Âm_Lượng",
+      "group": "Hiệu ứng",
+      "note": "Điều chỉnh độ lớn theo đơn vị dB (ví dụ -6 dB cho dễ nghe).",
+      "exampleOrig": "const vol = new Tone.Volume(-6).toDestination();",
+      "exampleVi": "hằng âm_lượng = tạo_mới Âm_Nhạc.Volume(-6).toDestination();"
+    },
+    {
+      "orig": "toDestination",
+      "vi": "nối_ra_loa",
+      "group": "Kết nối",
+      "note": "Nối đầu ra của nhạc cụ hoặc hiệu ứng thẳng tới loa thiết bị.",
+      "exampleOrig": "synth.toDestination();",
+      "exampleVi": "synth.toDestination();"
+    },
+    {
+      "orig": "triggerAttackRelease",
+      "vi": "đánh_và_nhả_nốt",
+      "group": "Phát nhạc",
+      "note": "Phát nốt (hoặc mảng nốt hợp âm) trong khoảng thời lượng (vd: \"4n\", \"2n\", 0.5) rồi tự nhả.",
+      "exampleOrig": "synth.triggerAttackRelease([\"C4\", \"E4\", \"G4\"], \"2n\");",
+      "exampleVi": "synth.triggerAttackRelease([\"C4\", \"E4\", \"G4\"], \"2n\");"
+    },
+    {
+      "orig": "triggerAttack",
+      "vi": "nhấn_giữ_nốt",
+      "group": "Phát nhạc",
+      "note": "Bắt đầu nhấn giữ một nốt nhạc (phải gọi triggerRelease để nhả phím).",
+      "exampleOrig": "synth.triggerAttack(\"C4\");",
+      "exampleVi": "synth.triggerAttack(\"C4\");"
+    },
+    {
+      "orig": "triggerRelease",
+      "vi": "nhả_nốt",
+      "group": "Phát nhạc",
+      "note": "Nhả phím nốt nhạc đang giữ để âm tắt dần theo release.",
+      "exampleOrig": "synth.triggerRelease(\"C4\");",
+      "exampleVi": "synth.triggerRelease(\"C4\");"
+    },
+    {
+      "orig": "Transport",
+      "vi": "Bộ_Nhịp",
+      "group": "Nhịp điệu",
+      "note": "Đồng hồ trung tâm của Tone.js (chỉnh BPM, start/stop vòng lặp nhịp).",
+      "exampleOrig": "Tone.Transport.bpm.value = 110;",
+      "exampleVi": "Âm_Nhạc.Transport.bpm.value = 110;"
+    },
+    {
+      "orig": "Sequence",
+      "vi": "Chuỗi_Nốt",
+      "group": "Nhịp điệu",
+      "note": "Phát tuần tự một danh sách nốt nhạc/hợp âm theo đúng phách nhịp.",
+      "exampleOrig": "const seq = new Tone.Sequence((time, note) => synth.triggerAttackRelease(note, \"8n\", time), [\"C4\", \"E4\", \"G4\"]);",
+      "exampleVi": "hằng chuỗi = tạo_mới Âm_Nhạc.Sequence((t, n) => synth.triggerAttackRelease(n, \"8n\", t), [\"C4\", \"E4\", \"G4\"]);"
+    },
+    {
+      "orig": "Loop",
+      "vi": "Vòng_Nhịp",
+      "group": "Nhịp điệu",
+      "note": "Lặp lại một đoạn nhạc theo chu kỳ nhịp (vd: \"4n\" mỗi phách đen).",
+      "exampleOrig": "const loop = new Tone.Loop((time) => kick.triggerAttackRelease(\"C1\", \"8n\", time), \"4n\");",
+      "exampleVi": "hằng nhịp = tạo_mới Âm_Nhạc.Loop((t) => kick.triggerAttackRelease(\"C1\", \"8n\", t), \"4n\");"
+    },
+    {
+      "orig": "now",
+      "vi": "thời_điểm_nhạc",
+      "group": "Nhịp điệu",
+      "note": "Lấy mốc thời gian AudioContext chính xác hiện tại để đặt lịch phát nốt không trễ.",
+      "exampleOrig": "const t = Tone.now();",
+      "exampleVi": "hằng t = Âm_Nhạc.now();"
+    },
+    {
+      "orig": "Limiter",
+      "vi": "Bộ_Giới_Hạn",
+      "group": "Hiệu ứng",
+      "dottedOnly": true,
+      "note": "Bộ giới hạn đỉnh âm lượng (theo dB, vd: -2 dB) giúp chặn rè/vỡ tiếng khi đánh nhiều nốt hợp âm cùng lúc.",
+      "exampleOrig": "const limiter = new Tone.Limiter(-2).toDestination();",
+      "exampleVi": "hằng gioi_han = mới Âm_Nhạc.Limiter(-2).toDestination();"
+    },
+    {
+      "orig": "NoiseSynth",
+      "vi": "Tổng_Hợp_Nhiễu",
+      "group": "Nhạc cụ",
+      "dottedOnly": true,
+      "note": "Nhạc cụ tạo tiếng nhiễu ngắn (trắng/hồng/nâu) để mô phỏng tiếng búa nỉ gõ dây piano, hi-hat hoặc tiếng gió.",
+      "exampleOrig": "const hammer = new Tone.NoiseSynth({ noise: { type: \"pink\" } });",
+      "exampleVi": "hằng bua_ni = mới Âm_Nhạc.NoiseSynth({ noise: { type: \"pink\" } });"
+    },
+    {
+      "orig": "connect",
+      "vi": "kết_nối_âm",
+      "group": "Kết nối",
+      "dottedOnly": true,
+      "note": "Nối đầu ra âm thanh của nhạc cụ/hiệu ứng vào một bộ xử lý tiếp theo (vd: synth → Filter → Reverb → Limiter).",
+      "exampleOrig": "synth.connect(reverb);",
+      "exampleVi": "synth.connect(vang_phong);"
+    },
+    {
+      "orig": "start",
+      "vi": "khởi_động_âm",
+      "group": "Điều khiển",
+      "dottedOnly": true,
+      "note": "Đánh thức AudioContext của trình duyệt (Tone.start()) hoặc bật hiệu ứng/bộ đếm nhịp (Chorus.start(), Transport.start()).",
+      "exampleOrig": "await Tone.start();",
+      "exampleVi": "chờ Âm_Nhạc.start();"
+    },
+    {
+      "orig": "volume",
+      "vi": "mức_âm_lượng",
+      "group": "Điều khiển",
+      "dottedOnly": true,
+      "note": "Thuộc tính chỉnh âm lượng đầu ra của nhạc cụ theo dB (vd: synth.volume.value = -7 để tránh quá to).",
+      "exampleOrig": "synth.volume.value = -7;",
+      "exampleVi": "dan_than.volume.value = -7;"
+    },
+    {
+      "orig": "context",
+      "vi": "ngữ_cảnh_âm",
+      "group": "Nhân Tone.js",
+      "dottedOnly": true,
+      "note": "Đối tượng AudioContext nền của Tone.js; dùng kiểm tra trạng thái chạy (state === \"running\" hoặc \"suspended\").",
+      "exampleOrig": "if (Tone.context.state === \"running\") return;",
+      "exampleVi": "nếu (Âm_Nhạc.context.state === \"running\") trả_về;"
+    },
+    {
+      "orig": "Compressor",
+      "vi": "Bộ_Nén_Động",
+      "group": "Hiệu ứng",
+      "dottedOnly": true,
+      "note": "Bộ nén dải động giúp cân bằng âm lượng nhẹ nhàng khi đánh hợp âm dày mà nhẹ CPU hơn Limiter trên điện thoại.",
+      "exampleOrig": "const comp = new Tone.Compressor({ threshold: -12, ratio: 4 }).toDestination();",
+      "exampleVi": "hằng nen_am = mới Âm_Nhạc.Compressor({ threshold: -12, ratio: 4 }).toDestination();"
+    },
+    {
+      "orig": "maxPolyphony",
+      "vi": "giới_hạn_đa_âm",
+      "group": "Nhạc cụ",
+      "dottedOnly": true,
+      "note": "Số nốt tối đa được phép vang đồng thời trên một PolySynth (vd: 12), giúp điện thoại không quá tải khi bấm phím nhanh.",
+      "exampleOrig": "synth.maxPolyphony = 12;",
+      "exampleVi": "dan_than.maxPolyphony = 12;"
+    },
+    {
+      "orig": "releaseAll",
+      "vi": "nhả_tất_cả_nốt",
+      "group": "Phát nhạc",
+      "dottedOnly": true,
+      "note": "Nhả toàn bộ các nốt đang vang trên PolySynth cùng lúc — hữu ích khi làm nút Đặt lại âm thanh.",
+      "exampleOrig": "synth.releaseAll();",
+      "exampleVi": "dan_than.releaseAll();"
+    }
+  ]
+}

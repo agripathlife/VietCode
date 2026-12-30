@@ -1,4 +1,4 @@
-export type TargetLang = 'html' | 'javascript' | 'python' | 'rust' | 'c' | 'cpp';
+export type TargetLang = 'html' | 'javascript' | 'typescript' | 'python' | 'rust' | 'c' | 'cpp';
 
 export type UniversalLang =
   | 'javascript'

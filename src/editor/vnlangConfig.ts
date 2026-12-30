@@ -8,9 +8,28 @@ import {
   dinhDangTooltipMarkdown,
   tachBieuThucCham,
   tachTuKhoaTaiViTri,
+  traCuuTooltipPack,
   traCuuTooltipTuDien,
   traCuuTooltipTuDienMaGoc,
 } from './tuDienHover';
+import { layDanhSachTuKhoaPack, tachDanhSachPackTuMa } from '../packs/packRegistry';
+import type { LearningPackId } from '../packs/schema';
+
+const MODEL_PACK_CACHE = new WeakMap<
+  Monaco.editor.ITextModel,
+  { versionId: number; packs: LearningPackId[] }
+>();
+
+function layPackTheoModel(model: Monaco.editor.ITextModel): LearningPackId[] {
+  const versionId = model.getVersionId();
+  const cached = MODEL_PACK_CACHE.get(model);
+  if (cached && cached.versionId === versionId) {
+    return cached.packs;
+  }
+  const packs = tachDanhSachPackTuMa(model.getValue());
+  MODEL_PACK_CACHE.set(model, { versionId, packs });
+  return packs;
+}
 
 export const VNLANG_ID = 'vnlang';
 export const VNLANG_PY_ID = 'vnlang-py';
@@ -74,6 +93,9 @@ const VALUE_WORDS = new Set([
   'con_trỏ_trống',
   'chưa_xác_định',
   'vô_giá_trị',
+  'chưa_rõ',
+  'không_bao_giờ',
+  'bất_kỳ',
   'Có',
   'Ổn',
   'Lỗi',
@@ -125,7 +147,7 @@ export function dangKyNgonNguVNCODE(monaco: typeof Monaco): void {
 
   monaco.languages.register({
     id: VNLANG_ID,
-    extensions: ['.vn', '.py.vn', '.html.vn'],
+    extensions: ['.vn', '.ts.vn', '.tsx.vn', '.py.vn', '.html.vn'],
     aliases: ['VNCODE (vnlang)', 'vnlang'],
   });
 
@@ -378,6 +400,42 @@ export function dangKyNgonNguVNCODE(monaco: typeof Monaco): void {
       addEntries(jsKeywords, 'JS');
       addEntries(pyKeywords, 'Python');
 
+      // Gợi ý thêm từ khóa đặc trưng TypeScript từ TS_PROFILE
+      const tsProfile = DANH_SACH_PROFILE.find((p) => p.id === 'typescript');
+      if (tsProfile) {
+        for (const item of tsProfile.keywords) {
+          const key = `${item.vi}-TS`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          suggestions.push({
+            label: item.vi,
+            kind: monaco.languages.CompletionItemKind.Keyword,
+            insertText: item.vi,
+            detail: `TS: ${item.orig}`,
+            documentation: `${item.note} (${item.group})`,
+            range,
+          });
+        }
+      }
+
+      // Gợi ý thêm hàm của các gói học tập đang khai báo (`// @pack: ...`)
+      const activePacks = layPackTheoModel(model);
+      if (activePacks.length > 0) {
+        for (const item of layDanhSachTuKhoaPack(activePacks)) {
+          const key = `${item.vi}-PACK`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          suggestions.push({
+            label: item.vi,
+            kind: monaco.languages.CompletionItemKind.Function,
+            insertText: item.vi,
+            detail: `Gói: ${item.orig}`,
+            documentation: `${item.note} (${item.group})`,
+            range,
+          });
+        }
+      }
+
       // Gợi ý thẻ/thuộc tính HTML và thuộc tính/giá trị CSS tiếng Việt
       const addWebEntries = (
         list: ReadonlyArray<{ orig: string; vi: string; note: string }>,
@@ -422,7 +480,12 @@ export function dangKyNgonNguVNCODE(monaco: typeof Monaco): void {
         {
           label: 'nếu_ngược',
           insertText: 'nếu (${1:điều_kiện}) {\n  ${2:// nhánh đúng}\n} ngược_lại {\n  ${3:// nhánh sai}\n}',
-          detail: 'Mẫu rẽ nhánh JS',
+          detail: 'Mẫu rẽ nhánh JS/TS',
+        },
+        {
+          label: 'giao_diện_ts',
+          insertText: 'giao_diện ${1:TenKieu} {\n  chỉ_đọc id: kiểu_số;\n  ${2:tên}: kiểu_chuỗi;\n}',
+          detail: 'Mẫu interface TypeScript',
         },
       ];
 
@@ -450,7 +513,15 @@ export function dangKyNgonNguVNCODE(monaco: typeof Monaco): void {
       const lineText = model.getLineContent(position.lineNumber);
       const token = tachTuKhoaTaiViTri(lineText, position.column);
       if (!token) return null;
-      const info = traCuuTooltipTuDien(token, isPython);
+      let info = traCuuTooltipTuDien(token, isPython);
+      if (!info && !isPython) {
+        const packs = layPackTheoModel(model);
+        if (packs.length > 0) {
+          info =
+            traCuuTooltipPack(token.word, packs, 'vi') ??
+            traCuuTooltipPack(token.word, packs, 'goc');
+        }
+      }
       if (!info) return null;
       return {
         range: {
@@ -493,7 +564,16 @@ export function dangKyNgonNguVNCODE(monaco: typeof Monaco): void {
       const token = tachTuKhoaTaiViTri(lineText, position.column);
       if (!token) return null;
       const dottedWord = tachBieuThucCham(lineText, position.column);
-      const info = traCuuTooltipTuDienMaGoc({ ...token, dottedWord }, monacoLang);
+      let info = traCuuTooltipTuDienMaGoc({ ...token, dottedWord }, monacoLang);
+      if (
+        !info &&
+        (monacoLang === 'javascript' || monacoLang === 'typescript' || monacoLang === 'html')
+      ) {
+        const packs = layPackTheoModel(model);
+        if (packs.length > 0) {
+          info = traCuuTooltipPack(token.word, packs, 'goc');
+        }
+      }
       if (!info) return null;
       return {
         range: {

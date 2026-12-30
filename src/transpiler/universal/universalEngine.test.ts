@@ -162,7 +162,7 @@ test('Round-trip Python và TypeScript/HTML giữ nguyên 100%', () => {
   ].join('\n');
   const tsVi = chuyenSangTiengViet(ts, 'typescript');
   assert.ok(tsVi.code.includes('xuất giao_diện User'));
-  assert.ok(tsVi.code.includes('type: string;')); // giữ nguyên khóa thuộc tính!
+  assert.ok(tsVi.code.includes('type: kiểu_chuỗi;')); // giữ nguyên khóa thuộc tính `type`, dịch kiểu `string`
   assert.equal(chuyenVeMaGoc(tsVi.code, 'typescript').code, ts);
 
   const html = '<div>function if else</div>\n<script>\nconst x = 1;\nreturn x;\n</script>';
@@ -348,4 +348,46 @@ test('nenBoQuaDichTuDong nhận diện đúng tệp quá lớn, quá nhiều dò
     skip: true,
     reason: 'minified_line',
   });
+});
+
+test('TypeScript nâng tổng số profile lên 10, kế thừa JS và round-trip 100% từ khóa TS', () => {
+  assert.equal(DANH_SACH_PROFILE.length, 10);
+  const tsProfile = DANH_SACH_PROFILE.find((p) => p.id === 'typescript');
+  assert.ok(tsProfile);
+  assert.equal(tsProfile.runtime, 'iframe-js');
+  assert.equal(nhanDienNgonNguTuTenFile('ung_dung.ts'), 'typescript');
+  assert.equal(nhanDienNgonNguTuTenFile('giao_dien.tsx'), 'typescript');
+
+  const tsCode = [
+    '// interface type keyof satisfies trong comment giữ nguyên',
+    'export abstract class DichVu {',
+    '  protected readonly ten: string = "VNCODE";',
+    '  public abstract xuLy(x: unknown): never;',
+    '}',
+    'export namespace KieuDuLieu {',
+    '  export type Khoa<T> = keyof T;',
+    '  export type KetQua<T> = T extends Promise<infer U> ? U : T;',
+    '  export type BanGhiHocVien = Record<string, Partial<{ id: number; ten: string }>>;',
+    '  export declare function kiemTra(v: any): v is string;',
+    '}',
+    'const cauHinh = { id: 1, ten: "Minh" } satisfies Record<string, unknown>;',
+    'const x = cauHinh as unknown;',
+    'console.log(typeof x);',
+  ].join('\n');
+
+  const vi = chuyenSangTiengViet(tsCode, 'typescript');
+  assert.equal(vi.code.split('\n').length, tsCode.split('\n').length);
+  assert.ok(vi.code.includes('// interface type keyof satisfies trong comment giữ nguyên'));
+  assert.ok(vi.code.includes('trừu_tượng lớp DichVu'));
+  assert.ok(vi.code.includes('không_gian_tên KieuDuLieu'));
+  assert.ok(vi.code.includes('khóa_của T'));
+  assert.ok(vi.code.includes('suy_luận U'));
+  assert.ok(vi.code.includes('Bản_Ghi<kiểu_chuỗi, Tùy_Chọn_Phần<'));
+  assert.ok(vi.code.includes('khai_báo_ngoài hàm kiemTra'));
+  assert.ok(vi.code.includes('v là_kiểu kiểu_chuỗi'));
+  assert.ok(vi.code.includes('thỏa_mãn Bản_Ghi<kiểu_chuỗi, chưa_rõ>'));
+  assert.ok(vi.code.includes('như chưa_rõ'));
+
+  const back = chuyenVeMaGoc(vi.code, 'typescript');
+  assert.equal(back.code, tsCode);
 });

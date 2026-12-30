@@ -398,6 +398,9 @@ function suyLuanTargetLang(fileName: string): TargetLang {
   if (lower.endsWith('.html.vn') || lower.endsWith('.html') || lower.endsWith('.htm') || lower.endsWith('.css')) {
     return 'html';
   }
+  if (lower.endsWith('.ts.vn') || lower.endsWith('.tsx.vn') || lower.endsWith('.ts') || lower.endsWith('.tsx')) {
+    return 'typescript';
+  }
   if (lower.endsWith('.rs.vn')) return 'rust';
   if (
     lower.endsWith('.cpp.vn') ||

@@ -1,0 +1,186 @@
+{
+  "id": "canvas_audio",
+  "label": "Đồ họa Canvas & Âm thanh",
+  "shortLabel": "Đồ họa/Âm",
+  "description": "Bộ khởi đầu 0 KB bọc trên Canvas 2D và Web Audio API thuần để học hoạt hình, va chạm và âm nhạc ngay khi offline.",
+  "isVisual": true,
+  "isLazyLib": false,
+  "keywords": [
+    {
+      "orig": "createCanvas",
+      "vi": "tạo_khung_vẽ",
+      "group": "Khung vẽ",
+      "note": "Tạo (hoặc lấy lại) khung vẽ Canvas 2D kích thước w × h, trả về { canvas, ctx, width, height }.",
+      "exampleOrig": "const stage = createCanvas(420, 280);",
+      "exampleVi": "hằng khung = tạo_khung_vẽ(420, 280);"
+    },
+    {
+      "orig": "clearScreen",
+      "vi": "xóa_màn_hình",
+      "group": "Khung vẽ",
+      "note": "Xóa sạch khung vẽ hoặc tô lại toàn bộ bằng một màu nền.",
+      "exampleOrig": "clearScreen(\"#0f172a\");",
+      "exampleVi": "xóa_màn_hình(\"#0f172a\");"
+    },
+    {
+      "orig": "drawCircle",
+      "vi": "vẽ_hình_tròn",
+      "group": "Hình học 2D",
+      "note": "Vẽ hình tròn tại tâm (x, y) với bán kính r, màu tô fill và tùy chọn viền stroke.",
+      "exampleOrig": "drawCircle(120, 90, 24, \"#38bdf8\", \"#e0f2fe\");",
+      "exampleVi": "vẽ_hình_tròn(120, 90, 24, \"#38bdf8\", \"#e0f2fe\");"
+    },
+    {
+      "orig": "drawRect",
+      "vi": "vẽ_hình_chữ_nhật",
+      "group": "Hình học 2D",
+      "note": "Vẽ hình chữ nhật tại (x, y), rộng w, cao h, màu tô fill, tùy chọn bo góc radius.",
+      "exampleOrig": "drawRect(40, 40, 120, 60, \"#10b981\", 10);",
+      "exampleVi": "vẽ_hình_chữ_nhật(40, 40, 120, 60, \"#10b981\", 10);"
+    },
+    {
+      "orig": "drawLine",
+      "vi": "vẽ_đường_thẳng",
+      "group": "Hình học 2D",
+      "note": "Vẽ đoạn thẳng nối (x1, y1) đến (x2, y2) với màu color và độ dày lineWidth.",
+      "exampleOrig": "drawLine(0, 0, 200, 120, \"#f59e0b\", 3);",
+      "exampleVi": "vẽ_đường_thẳng(0, 0, 200, 120, \"#f59e0b\", 3);"
+    },
+    {
+      "orig": "drawText",
+      "vi": "vẽ_chữ",
+      "group": "Hình học 2D",
+      "note": "Vẽ chuỗi văn bản lên Canvas tại (x, y) với màu color, cỡ chữ size và căn lề align.",
+      "exampleOrig": "drawText(\"Điểm: 10\", 20, 32, \"#f8fafc\", 18, \"left\");",
+      "exampleVi": "vẽ_chữ(\"Điểm: 10\", 20, 32, \"#f8fafc\", 18, \"left\");"
+    },
+    {
+      "orig": "drawPolygon",
+      "vi": "vẽ_đa_giác",
+      "group": "Hình học 2D",
+      "note": "Vẽ đa giác kín qua mảng điểm [[x1,y1], [x2,y2], ...] với màu tô fill và tùy chọn viền.",
+      "exampleOrig": "drawPolygon([[60, 20], [100, 90], [20, 90]], \"#f43f5e\");",
+      "exampleVi": "vẽ_đa_giác([[60, 20], [100, 90], [20, 90]], \"#f43f5e\");"
+    },
+    {
+      "orig": "setFill",
+      "vi": "đặt_màu_tô",
+      "group": "Kiểu vẽ",
+      "note": "Đặt màu tô mặc định cho các thao tác vẽ hình tiếp theo.",
+      "exampleOrig": "setFill(\"#38bdf8\");",
+      "exampleVi": "đặt_màu_tô(\"#38bdf8\");"
+    },
+    {
+      "orig": "setStroke",
+      "vi": "đặt_màu_viền",
+      "group": "Kiểu vẽ",
+      "note": "Đặt màu đường viền mặc định cho các thao tác vẽ tiếp theo.",
+      "exampleOrig": "setStroke(\"#f8fafc\");",
+      "exampleVi": "đặt_màu_viền(\"#f8fafc\");"
+    },
+    {
+      "orig": "setLineWidth",
+      "vi": "đặt_độ_dày_viền",
+      "group": "Kiểu vẽ",
+      "note": "Đặt độ dày nét viền (pixel) mặc định.",
+      "exampleOrig": "setLineWidth(3);",
+      "exampleVi": "đặt_độ_dày_viền(3);"
+    },
+    {
+      "orig": "startLoop",
+      "vi": "vòng_lặp_khung",
+      "group": "Hoạt hình",
+      "note": "Chạy hàm cập nhật mỗi khung hình (truyền dt tính bằng giây và tổng thời gian t), trả về hàm dừng.",
+      "exampleOrig": "const stop = startLoop((dt, t) => { clearScreen(\"#0f172a\"); });",
+      "exampleVi": "hằng dừng_lặp = vòng_lặp_khung((dt, t) => { xóa_màn_hình(\"#0f172a\"); });"
+    },
+    {
+      "orig": "randomRange",
+      "vi": "ngẫu_nhiên",
+      "group": "Tiện ích",
+      "note": "Sinh số thực ngẫu nhiên trong khoảng [min, max).",
+      "exampleOrig": "const vx = randomRange(-180, 180);",
+      "exampleVi": "hằng vx = ngẫu_nhiên(-180, 180);"
+    },
+    {
+      "orig": "randomColor",
+      "vi": "màu_ngẫu_nhiên",
+      "group": "Tiện ích",
+      "note": "Chọn một màu sắc tươi nổi bật để hiển thị rõ trên nền tối.",
+      "exampleOrig": "const color = randomColor();",
+      "exampleVi": "hằng màu = màu_ngẫu_nhiên();"
+    },
+    {
+      "orig": "onCanvasClick",
+      "vi": "khi_bấm_chuột",
+      "group": "Tương tác",
+      "note": "Lắng nghe click hoặc chạm trên Canvas, gọi callback với tọa độ (x, y) chuẩn hóa.",
+      "exampleOrig": "onCanvasClick((x, y) => drawCircle(x, y, 16, \"#38bdf8\"));",
+      "exampleVi": "khi_bấm_chuột((x, y) => vẽ_hình_tròn(x, y, 16, \"#38bdf8\"));"
+    },
+    {
+      "orig": "onCanvasMove",
+      "vi": "khi_rê_chuột",
+      "group": "Tương tác",
+      "note": "Lắng nghe khi di chuyển chuột trên Canvas, gọi callback với tọa độ (x, y).",
+      "exampleOrig": "onCanvasMove((x, y) => console.log(x, y));",
+      "exampleVi": "khi_rê_chuột((x, y) => in_ra(x, y));"
+    },
+    {
+      "orig": "onKeyPress",
+      "vi": "khi_nhấn_phím",
+      "group": "Tương tác",
+      "note": "Lắng nghe phím vừa nhấn (không lặp liên tục khi giữ phím), truyền tên phím event.key.",
+      "exampleOrig": "onKeyPress((key) => { if (key === \"a\") playNote(\"C4\"); });",
+      "exampleVi": "khi_nhấn_phím((phím) => { nếu (phím === \"a\") phát_nốt(\"C4\"); });"
+    },
+    {
+      "orig": "unlockAudio",
+      "vi": "mở_âm_thanh",
+      "group": "Âm thanh",
+      "note": "Khởi tạo và đánh thức AudioContext (Web Audio API) an toàn theo chính sách autoplay.",
+      "exampleOrig": "unlockAudio();",
+      "exampleVi": "mở_âm_thanh();"
+    },
+    {
+      "orig": "playNote",
+      "vi": "phát_nốt",
+      "group": "Âm thanh",
+      "note": "Phát một nốt nhạc theo tên (\"C4\", \"A4\", \"F#4\") hoặc tần số Hz, tùy chọn thời lượng/sóng (\"sine\", \"triangle\", \"piano\"...)/âm lượng.",
+      "exampleOrig": "playNote(\"C4\", 0.8, \"piano\", 0.35);",
+      "exampleVi": "phát_nốt(\"C4\", 0.8, \"piano\", 0.35);"
+    },
+    {
+      "orig": "playPianoNote",
+      "vi": "phát_phím_đàn",
+      "group": "Âm thanh",
+      "note": "Tổng hợp tiếng đàn piano acoustic chân thực (6 hài âm lệch pha nhẹ, tiếng búa nỉ gõ dây, lọc sáng tự nhiên và vang phòng gỗ).",
+      "exampleOrig": "playPianoNote(\"C4\", 1.8, 0.9);",
+      "exampleVi": "phát_phím_đàn(\"C4\", 1.8, 0.9);"
+    },
+    {
+      "orig": "playChord",
+      "vi": "phát_hợp_âm",
+      "group": "Âm thanh",
+      "note": "Phát đồng thời một mảng nốt nhạc để tạo hợp âm (vd: Đô trưởng [\"C4\", \"E4\", \"G4\"], truyền \"piano\" để đánh tiếng đàn).",
+      "exampleOrig": "playChord([\"C4\", \"E4\", \"G4\"], 1.8, \"piano\", 0.78);",
+      "exampleVi": "phát_hợp_âm([\"C4\", \"E4\", \"G4\"], 1.8, \"piano\", 0.78);"
+    },
+    {
+      "orig": "playEffect",
+      "vi": "phát_hiệu_ứng",
+      "group": "Âm thanh",
+      "note": "Phát hiệu ứng âm thanh tổng hợp sẵn: \"nay\", \"diem\", \"va_cham\", hoặc \"thang\".",
+      "exampleOrig": "playEffect(\"nay\");",
+      "exampleVi": "phát_hiệu_ứng(\"nay\");"
+    },
+    {
+      "orig": "noteToFreq",
+      "vi": "đổi_tần_số",
+      "group": "Âm thanh",
+      "note": "Đổi tên nốt nhạc (vd: \"A4\", \"C5\") sang tần số Hz để học toán/vật lý âm thanh.",
+      "exampleOrig": "console.log(noteToFreq(\"A4\")); // 440",
+      "exampleVi": "in_ra(đổi_tần_số(\"A4\")); // 440"
+    }
+  ]
+}

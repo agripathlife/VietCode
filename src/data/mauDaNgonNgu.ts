@@ -150,7 +150,7 @@ int main() {
       id: `uni-ts-${now}`,
       name: 'dinh_dang.ts',
       folder: 'da_ngon_ngu',
-      targetLang: 'javascript',
+      targetLang: 'typescript',
       universalLang: 'typescript',
       origin: 'universal',
       updatedAt: now - 300,
@@ -171,6 +171,8 @@ export const danhSach: NguoiDung[] = [
   { id: 1, ten: "An", type: "hoc_vien" },
   { id: 2, ten: "Bình", type: "quan_tri" },
 ];
+
+console.log(chaoHoi(danhSach[0]));
 `,
     },
     {

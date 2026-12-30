@@ -29,7 +29,7 @@ function bieuTuongTab(lang: TargetLang, universalLang?: UniversalLang) {
   if (lang === 'c' || lang === 'cpp' || universalLang === 'c' || universalLang === 'cpp') {
     return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />;
   }
-  if (universalLang === 'typescript') {
+  if (lang === 'typescript' || universalLang === 'typescript') {
     return <FileCode2 className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />;
   }
   if (lang === 'python' || universalLang === 'python') {
