@@ -3,6 +3,69 @@ import { layDanhSachTuDien } from '../transpiler/transpiler';
 import { DANH_SACH_PROFILE } from '../transpiler/universal/universalEngine';
 import { traCuuTuKhoaPack } from '../packs/packRegistry';
 import type { LearningPackId } from '../packs/schema';
+import pythonTooltipsRaw from './pythonTooltips.json';
+
+interface PythonTooltipEntry {
+  orig: string;
+  vi: string;
+  group: string;
+  note: string;
+  exampleOrig: string;
+  exampleVi: string;
+}
+
+const PYTHON_TOOLTIPS = pythonTooltipsRaw as PythonTooltipEntry[];
+
+function xayDungChiMucPythonMoRong(): {
+  origMap: Map<string, TuDienHoverInfo>;
+  viMap: Map<string, TuDienHoverInfo>;
+} {
+  const origMap = new Map<string, TuDienHoverInfo>();
+  const viMap = new Map<string, TuDienHoverInfo>();
+
+  for (const item of PYTHON_TOOLTIPS) {
+    const infoOrig: TuDienHoverInfo = {
+      vi: item.vi,
+      orig: item.orig,
+      category: `Python · ${item.group}`,
+      note: item.note,
+      example: item.exampleOrig,
+    };
+    const infoVi: TuDienHoverInfo = {
+      vi: item.vi,
+      orig: item.orig,
+      category: `Python · ${item.group}`,
+      note: item.note,
+      example: item.exampleVi,
+    };
+
+    if (!origMap.has(item.orig)) {
+      origMap.set(item.orig, infoOrig);
+    }
+    // Cho phép tra cả phần tên ngắn sau dấu chấm (vd: sqrt của math.sqrt) nếu chưa bị chiếm
+    const dotIdx = item.orig.lastIndexOf('.');
+    if (dotIdx !== -1) {
+      const shortName = item.orig.slice(dotIdx + 1);
+      if (shortName && !origMap.has(shortName)) {
+        origMap.set(shortName, infoOrig);
+      }
+      if (shortName && !viMap.has(shortName)) {
+        viMap.set(shortName, infoVi);
+      }
+    }
+
+    if (!viMap.has(item.orig)) {
+      viMap.set(item.orig, infoVi);
+    }
+    if (!viMap.has(item.vi)) {
+      viMap.set(item.vi, infoVi);
+    }
+  }
+
+  return { origMap, viMap };
+}
+
+const PYTHON_TOOLTIP_INDEX = xayDungChiMucPythonMoRong();
 
 export interface TuDienHoverInfo {
   vi: string;
@@ -264,13 +327,16 @@ export function tachTuKhoaTaiViTri(lineText: string, column: number): ViTriToken
  * Tra cứu thông tin tooltip tiếng Việt từ từ điển ánh xạ sẵn có.
  */
 export function traCuuTooltipTuDien(
-  token: Pick<ViTriToken, 'word' | 'isInsideTag' | 'isAfterColon'>,
+  token: Pick<ViTriToken, 'word' | 'isInsideTag' | 'isAfterColon'> & { dottedWord?: string },
   isPython = false
 ): TuDienHoverInfo | null {
   const index = isPython ? INDEX_PY : INDEX_JS;
   const word = token.word;
   if (!word) return null;
 
+  if (isPython && token.dottedWord && PYTHON_TOOLTIP_INDEX.viMap.has(token.dottedWord)) {
+    return PYTHON_TOOLTIP_INDEX.viMap.get(token.dottedWord)!;
+  }
   if (token.isInsideTag) {
     return index.tagMap.get(word) ?? null;
   }
@@ -278,7 +344,12 @@ export function traCuuTooltipTuDien(
     const pseudo = index.pseudoMap.get(word);
     if (pseudo) return pseudo;
   }
-  return index.wordMap.get(word) ?? null;
+  const coreHit = index.wordMap.get(word);
+  if (coreHit) return coreHit;
+  if (isPython) {
+    return PYTHON_TOOLTIP_INDEX.viMap.get(word) ?? null;
+  }
+  return null;
 }
 
 /**
@@ -655,6 +726,15 @@ export function traCuuTooltipTuDienMaGoc(
 
   if (lang === 'sql') {
     return INDEX_MA_GOC.langMaps.get('sql')?.get(word.toUpperCase()) ?? null;
+  }
+
+  if (lang === 'python') {
+    if (token.dottedWord && PYTHON_TOOLTIP_INDEX.origMap.has(token.dottedWord)) {
+      return PYTHON_TOOLTIP_INDEX.origMap.get(token.dottedWord)!;
+    }
+    const pyCore = INDEX_MA_GOC.langMaps.get('python')?.get(word);
+    if (pyCore) return pyCore;
+    return PYTHON_TOOLTIP_INDEX.origMap.get(word) ?? null;
   }
 
   const primary = INDEX_MA_GOC.langMaps.get(lang);

@@ -654,7 +654,7 @@ const filter = new Tone.Filter(2200, "lowpass").connect(delay);
 
 const synth = new Tone.PolySynth(Tone.Synth, {
   oscillator: { type: "triangle" },
-  envelope: { attack: 0.025, decay: 0.28, sustain: 0.35, release: 1.4 },
+  envelope: { attack: 0.02, decay: 0.25, sustain: 0.28, release: 0.95 },
 }).connect(filter);
 synth.volume.value = -8;
 
@@ -669,18 +669,36 @@ row.style.cssText = "display:flex;flex-wrap:wrap;justify-content:center;gap:10px
 stage.appendChild(row);
 
 const status = document.createElement("div");
-status.textContent = "Chọn một hợp âm bên trên để khởi động AudioContext.";
-status.style.cssText = "color:#94a3b8;font-size:12px;";
+status.textContent = "Chạm một hợp âm bên trên để bật âm thanh trên trình duyệt.";
+status.style.cssText = "color:#94a3b8;font-size:12px;text-align:center;";
 stage.appendChild(status);
+
+async function ensureToneReady(): Promise<boolean> {
+  try {
+    if (Tone.context.state !== "running") {
+      await Tone.start();
+    }
+    if (Tone.context.state !== "running" && typeof Tone.context.resume === "function") {
+      await Tone.context.resume();
+    }
+  } catch {
+    // Trình duyệt đang chặn tạm thời, chờ người dùng chạm lại
+  }
+  const ok = Tone.context.state === "running";
+  if (!ok) {
+    status.textContent = "Trình duyệt di động đang tạm khóa âm thanh — hãy chạm lại nút thêm 1 lần để bật.";
+  }
+  return ok;
+}
 
 for (const chord of danhSachHopAm) {
   const btn = document.createElement("button");
   btn.textContent = chord.ten;
   btn.style.cssText =
-    \`padding:14px 18px;border-radius:10px;border:1px solid \${chord.mau};background:#1e293b;color:#f8fafc;font-weight:600;font-size:13px;cursor:pointer;\`;
+    \`padding:14px 18px;border-radius:10px;border:1px solid \${chord.mau};background:#1e293b;color:#f8fafc;font-weight:600;font-size:13px;cursor:pointer;touch-action:manipulation;\`;
   btn.addEventListener("click", async () => {
-    await Tone.start();
-    synth.triggerAttackRelease(chord.not, "1.8s");
+    if (!(await ensureToneReady())) return;
+    synth.triggerAttackRelease(chord.not, "1.35s");
     status.textContent = \`Đang phát: \${chord.ten} → [\${chord.not.join(", ")}]\`;
     console.log("Phát hợp âm Tone.js:", chord.ten, chord.not);
   });
@@ -690,11 +708,11 @@ for (const chord of danhSachHopAm) {
 const arpBtn = document.createElement("button");
 arpBtn.textContent = "▶ Rải hợp âm (Arpeggio)";
 arpBtn.style.cssText =
-  "padding:10px 18px;border-radius:8px;border:none;background:#10b981;color:#022c22;font-weight:700;font-size:13px;cursor:pointer;margin-top:6px;";
+  "padding:10px 18px;border-radius:8px;border:none;background:#10b981;color:#022c22;font-weight:700;font-size:13px;cursor:pointer;margin-top:6px;touch-action:manipulation;";
 arpBtn.addEventListener("click", async () => {
-  await Tone.start();
+  if (!(await ensureToneReady())) return;
   const notes = ["C4", "E4", "G4", "B4", "E5", "B4", "G4", "E4"];
-  const now = Tone.now();
+  const now = Tone.now() + 0.02;
   notes.forEach((n, idx) => {
     synth.triggerAttackRelease(n, "8n", now + idx * 0.16);
   });

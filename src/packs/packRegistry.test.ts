@@ -83,6 +83,14 @@ test('runtime canvas_audio (kèm playPianoNote) hợp lệ cú pháp JS và srcD
   assert.ok(p5Doc.includes('window.setup = setup'));
   assert.ok(p5Doc.includes('id="vc-stage"'));
 
+  const toneDoc = taoSrcDocJavaScript('console.log(1);', 'r-tone', {
+    packIds: ['tone'],
+    externalPackScripts: { tone: 'window.Tone = {};' },
+  });
+  assert.ok(toneDoc.includes('data-vc-pack="tone"'));
+  assert.ok(toneDoc.includes('data-vc-tone-unlock="1"'));
+  assert.ok(toneDoc.includes('touchend'));
+
   const htmlDoc = taoSrcDocHtml('<!doctype html><html><head></head><body><h1>Hi</h1></body></html>', 'r2', {
     packIds: ['canvas_audio'],
   });
@@ -235,21 +243,22 @@ test('traCuuTooltipPack hỗ trợ đầy đủ canvas_audio, p5, tone, chart, k
   assert.equal(traCuuTooltipPack('playNote', [], 'goc'), null);
 });
 
-test('danhMucMau gom đủ 4 nhóm, không trùng đường dẫn tệp mẫu', () => {
+test('danhMucMau gom đủ 5 nhóm, không trùng đường dẫn tệp mẫu', () => {
   const groups = taoDanhMucMau();
-  assert.equal(groups.length, 4);
+  assert.equal(groups.length, 5);
   assert.deepEqual(
     groups.map((g) => g.id),
-    ['co_ban', 'da_ngon_ngu', 'web_nhieu_tep', 'goi_hoc_tap']
+    ['co_ban', 'da_ngon_ngu', 'web_nhieu_tep', 'goi_hoc_tap', 'python_thuc_hanh']
   );
 
   assert.equal(groups[0].files.length, 3);
   assert.equal(groups[1].files.length, 8);
   assert.equal(groups[2].files.length, 3);
   assert.equal(groups[3].files.length, 7);
+  assert.equal(groups[4].files.length, 3);
 
   const all = taoToanBoTepMau();
-  assert.equal(all.length, 21);
+  assert.equal(all.length, 24);
   const seen = new Set<string>();
   for (const file of all) {
     const key = chuanHoaKhoaTepMau(file);

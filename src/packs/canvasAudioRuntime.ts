@@ -496,9 +496,10 @@ export const CANVAS_AUDIO_RUNTIME_JS = `
     }
   }
 
-  /* Tự động đánh thức AudioContext ngay khi có tương tác đầu tiên bên trong sandbox (chỉ khi không dùng Tone.js) */
-  window.addEventListener("pointerdown", function () { unlockAudio(false); }, { once: true });
-  window.addEventListener("keydown", function () { unlockAudio(false); }, { once: true });
+  /* Tự động đánh thức AudioContext trên cả Chrome Android / iOS Safari (dùng sự kiện hoàn tất chạm, không gắn { once: true }) */
+  ["touchend", "pointerup", "click", "keydown"].forEach(function (evName) {
+    window.addEventListener(evName, function () { unlockAudio(false); }, { capture: true, passive: true });
+  });
 
   var _api = {
     createCanvas: createCanvas,

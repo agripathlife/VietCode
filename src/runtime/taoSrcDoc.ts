@@ -192,6 +192,15 @@ function buildExternalPackTags(
 }
 
 /**
+ * Tự động đánh thức AudioContext của Tone.js trên Chrome Android / iOS Safari.
+ * Dùng touchend/pointerup/click/keydown (không dùng pointerdown đơn lẻ hay { once: true })
+ * vì Chrome Android chỉ cấp quyền phát âm thanh sau sự kiện hoàn tất chạm/nhấn.
+ */
+function taoToneUnlockScript(): string {
+  return `<script data-vc-tone-unlock="1">(function(){var unlocking=false;function wake(){var T=window.Tone;if(!T||!T.context)return;var st=T.context.state;if(st==="running")return;if(unlocking)return;unlocking=true;try{var raw=T.context.rawContext;if(raw&&raw.createBuffer&&raw.createBufferSource){var buf=raw.createBuffer(1,1,raw.sampleRate||22050);var src=raw.createBufferSource();src.buffer=buf;src.connect(raw.destination);src.start(0);}}catch(e){}try{var p=T.start?T.start():(T.context.resume?T.context.resume():null);if(p&&p.then){p.then(function(){unlocking=false;},function(){unlocking=false;});}else{unlocking=false;}}catch(e){unlocking=false;}}["touchend","pointerup","click","keydown"].forEach(function(ev){window.addEventListener(ev,wake,{capture:true,passive:true});});document.addEventListener("visibilitychange",function(){if(!document.hidden){unlocking=false;}});})();</script>`;
+}
+
+/**
  * Tạo nội dung srcDoc an toàn cho <iframe sandbox="allow-scripts"> khi chạy JavaScript / TypeScript thuần.
  * Đảm bảo mã nguồn người dùng bắt đầu ở số dòng đã biết chính xác để map lỗi 1-1.
  */
@@ -207,6 +216,7 @@ export function taoSrcDocJavaScript(
     ? layRuntimePackJs(options.packIds).replace(/<\/script>/gi, '<\\/script>')
     : '';
   const externalTags = buildExternalPackTags(options.packIds, options.externalPackScripts);
+  const usesTone = Boolean(options.packIds?.includes('tone'));
   const hasVisualPack = Boolean(packJs || externalTags.length > 0 || (options.packIds?.length ?? 0) > 0);
   const usesP5 = Boolean(options.packIds?.includes('p5'));
   const heading = options.title ?? (options.isTypeScript ? 'Đã chạy mã TypeScript' : 'Đã chạy mã JavaScript');
@@ -232,6 +242,7 @@ export function taoSrcDocJavaScript(
     bridge,
     ...(packJs ? [`<script data-vc-pack="1">${packJs}</script>`] : []),
     ...externalTags,
+    ...(usesTone ? [taoToneUnlockScript()] : []),
     '</head>',
     '<body>',
     ...(hasVisualPack
@@ -329,7 +340,8 @@ export function taoSrcDocHtml(
         .replace(/\r?\n+/g, ' ')}</script>`
     : '';
   const externalTags = buildExternalPackTags(options.packIds, options.externalPackScripts).join('');
-  const injected = `${bridgeSingleLine}${packScript}${externalTags}${hoverScript}`;
+  const toneUnlockTag = options.packIds?.includes('tone') ? taoToneUnlockScript() : '';
+  const injected = `${bridgeSingleLine}${packScript}${externalTags}${toneUnlockTag}${hoverScript}`;
   if (/<head\b[^>]*>/i.test(transpiledHtml)) {
     return transpiledHtml.replace(/<head\b[^>]*>/i, (match) => `${match}${injected}`);
   }

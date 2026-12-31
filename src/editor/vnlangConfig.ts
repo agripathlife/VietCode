@@ -513,7 +513,8 @@ export function dangKyNgonNguVNCODE(monaco: typeof Monaco): void {
       const lineText = model.getLineContent(position.lineNumber);
       const token = tachTuKhoaTaiViTri(lineText, position.column);
       if (!token) return null;
-      let info = traCuuTooltipTuDien(token, isPython);
+      const dottedWord = tachBieuThucCham(lineText, position.column);
+      let info = traCuuTooltipTuDien({ ...token, dottedWord }, isPython);
       if (!info && !isPython) {
         const packs = layPackTheoModel(model);
         if (packs.length > 0) {

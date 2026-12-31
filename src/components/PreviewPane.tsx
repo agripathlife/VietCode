@@ -12,9 +12,11 @@ import {
   RefreshCw,
   Square,
   Terminal,
+  Trash2,
 } from 'lucide-react';
 import { khoiTaoMonacoNoiBo } from '../editor/monacoSetup';
 import { VIETCODE_THEME_ID, VNLANG_ID, VNLANG_PY_ID } from '../editor/vnlangConfig';
+import type { PythonVisualScene } from '../runtime/pythonVisualSchema';
 import type { TranspileResult } from '../transpiler/types';
 import { layProfileNgonNgu } from '../transpiler/universal/universalEngine';
 import type { CodeViewMode, IdentifierMode, TargetLang, UniversalLang } from '../types';
@@ -39,6 +41,7 @@ interface PreviewPaneProps {
   hasRunOnce: boolean;
   isRunningPython: boolean;
   pyodideReady: boolean;
+  pythonVisual?: PythonVisualScene | null;
   inspectHover?: boolean;
   outlineAll?: boolean;
   hoveredLine?: number | null;
@@ -46,6 +49,7 @@ interface PreviewPaneProps {
   iframeRef?: React.RefObject<HTMLIFrameElement | null>;
   onToggleInspectHover?: () => void;
   onToggleOutlineAll?: () => void;
+  onClearPythonVisual?: () => void;
   onRun: () => void;
   onStop: () => void;
   onOpenCodeView?: () => void;
@@ -90,6 +94,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
   hasRunOnce,
   isRunningPython,
   pyodideReady,
+  pythonVisual = null,
   inspectHover = true,
   outlineAll = false,
   hoveredLine = null,
@@ -97,6 +102,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
   iframeRef,
   onToggleInspectHover,
   onToggleOutlineAll,
+  onClearPythonVisual,
   onRun,
   onStop,
   onOpenCodeView,
@@ -307,6 +313,7 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
             key={iframeKey}
             title="Live Preview VNCODE"
             sandbox="allow-scripts"
+            allow="autoplay"
             srcDoc={srcDoc}
             data-testid="preview-iframe"
             className={`h-full w-full border-0 ${mode === 'preview' ? 'block' : 'hidden'} ${
@@ -366,38 +373,180 @@ export const PreviewPane: React.FC<PreviewPaneProps> = ({
         )}
 
         {mode === 'preview' && !isExternalRuntime && targetLang === 'python' && (
-          <div className="flex h-full flex-col items-center justify-center p-5 text-center">
-            <div className="max-w-sm space-y-3 rounded-lg border border-[#2a2e39] bg-[#1a1c23] p-5">
-              <h2 className="text-sm font-semibold text-gray-100">
-                Môi trường Python (Pyodide)
-              </h2>
-              <p className="text-xs leading-relaxed text-gray-400">
-                {pyodideReady
-                  ? 'Pyodide đã sẵn sàng trong bộ nhớ.'
-                  : 'Lần chạy đầu sẽ tự tải Pyodide (~15–20MB) và lưu đệm offline.'}
-              </p>
-              <div className="flex items-center justify-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={onRun}
-                  disabled={isRunningPython}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
-                >
-                  <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                  <span>{isRunningPython ? 'Đang chạy...' : 'Chạy mã Python'}</span>
-                </button>
-                {onOpenCodeView && (
+          pythonVisual ? (
+            <div className="flex h-full min-h-0 flex-col gap-2.5 overflow-auto p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#2a2e39] bg-[#1a1c23] px-3 py-1.5">
+                <span className="truncate text-xs font-medium text-gray-200">
+                  {pythonVisual.title || 'Đồ họa Python (ve_hinh)'}
+                </span>
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={onOpenCodeView}
-                    className="rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-[#2e3240]"
+                    onClick={onRun}
+                    disabled={isRunningPython}
+                    className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
                   >
-                    Soi mã
+                    <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                    <span>{isRunningPython ? 'Đang chạy...' : 'Chạy lại'}</span>
                   </button>
-                )}
+                  {onClearPythonVisual && (
+                    <button
+                      type="button"
+                      onClick={onClearPythonVisual}
+                      title="Xóa khung hình SVG"
+                      aria-label="Xóa khung hình SVG"
+                      className="inline-flex items-center gap-1 rounded border border-[#323745] bg-[#242731] px-2 py-1 text-[11px] font-medium text-gray-300 transition-colors hover:bg-[#2e3240] hover:text-white"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden="true" />
+                      <span>Xóa hình</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-[#2a2e39] bg-[#101218] p-2">
+                <svg
+                  data-testid="python-visual-svg"
+                  role="img"
+                  aria-label={pythonVisual.title || 'Kết quả đồ họa Python SVG'}
+                  viewBox={`0 0 ${pythonVisual.width} ${pythonVisual.height}`}
+                  className="block h-auto max-h-full w-full max-w-full rounded-md"
+                >
+                  <rect
+                    x={0}
+                    y={0}
+                    width={pythonVisual.width}
+                    height={pythonVisual.height}
+                    fill={pythonVisual.bg}
+                    rx={8}
+                  />
+                  {pythonVisual.items.map((item, idx) => {
+                    if (item.type === 'line') {
+                      return (
+                        <line
+                          key={idx}
+                          x1={item.x1}
+                          y1={item.y1}
+                          x2={item.x2}
+                          y2={item.y2}
+                          stroke={item.stroke}
+                          strokeWidth={item.strokeWidth}
+                          strokeOpacity={item.opacity}
+                          strokeDasharray={item.strokeDasharray}
+                          strokeLinecap="round"
+                        />
+                      );
+                    }
+                    if (item.type === 'rect') {
+                      return (
+                        <rect
+                          key={idx}
+                          x={item.x}
+                          y={item.y}
+                          width={item.width}
+                          height={item.height}
+                          fill={item.fill}
+                          stroke={item.stroke}
+                          strokeWidth={item.strokeWidth}
+                          rx={item.rx}
+                          fillOpacity={item.opacity}
+                        />
+                      );
+                    }
+                    if (item.type === 'circle') {
+                      return (
+                        <circle
+                          key={idx}
+                          cx={item.cx}
+                          cy={item.cy}
+                          r={item.r}
+                          fill={item.fill}
+                          stroke={item.stroke}
+                          strokeWidth={item.strokeWidth}
+                          fillOpacity={item.opacity}
+                        />
+                      );
+                    }
+                    if (item.type === 'polyline') {
+                      const pts = item.points.map(([x, y]) => `${x},${y}`).join(' ');
+                      if (item.closed) {
+                        return (
+                          <polygon
+                            key={idx}
+                            points={pts}
+                            fill={item.fill ?? 'none'}
+                            stroke={item.stroke}
+                            strokeWidth={item.strokeWidth}
+                            strokeLinejoin="round"
+                            fillOpacity={item.opacity}
+                            strokeOpacity={item.opacity}
+                          />
+                        );
+                      }
+                      return (
+                        <polyline
+                          key={idx}
+                          points={pts}
+                          fill={item.fill ?? 'none'}
+                          stroke={item.stroke}
+                          strokeWidth={item.strokeWidth}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeOpacity={item.opacity}
+                        />
+                      );
+                    }
+                    return (
+                      <text
+                        key={idx}
+                        x={item.x}
+                        y={item.y}
+                        fill={item.fill}
+                        fontSize={item.fontSize}
+                        textAnchor={item.anchor ?? 'start'}
+                        fontWeight={item.weight ?? 'normal'}
+                        fontFamily="system-ui, -apple-system, sans-serif"
+                      >
+                        {item.text}
+                      </text>
+                    );
+                  })}
+                </svg>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center p-5 text-center">
+              <div className="max-w-sm space-y-3 rounded-lg border border-[#2a2e39] bg-[#1a1c23] p-5">
+                <h2 className="text-sm font-semibold text-gray-100">
+                  Môi trường Python (Pyodide)
+                </h2>
+                <p className="text-xs leading-relaxed text-gray-400">
+                  {pyodideReady
+                    ? 'Pyodide đã sẵn sàng. Dùng import ve_hinh để vẽ SVG, bút rùa và biểu đồ tại đây.'
+                    : 'Lần chạy đầu sẽ tự tải Pyodide (~15–20MB) và lưu đệm offline. Có sẵn mô-đun vẽ SVG ve_hinh.'}
+                </p>
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={onRun}
+                    disabled={isRunningPython}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                    <span>{isRunningPython ? 'Đang chạy...' : 'Chạy mã Python'}</span>
+                  </button>
+                  {onOpenCodeView && (
+                    <button
+                      type="button"
+                      onClick={onOpenCodeView}
+                      className="rounded-md border border-[#323745] bg-[#242731] px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-[#2e3240]"
+                    >
+                      Soi mã
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )
         )}
 
         {mode === 'preview' && !isExternalRuntime && targetLang !== 'python' && !hasRunOnce && (

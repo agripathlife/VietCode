@@ -2,8 +2,14 @@ import type { ProjectFile } from '../types';
 import { taoDuAnMau } from './mauDuAn';
 import { taoMauDaNgonNgu } from './mauDaNgonNgu';
 import { taoMauGoiHocTap } from './mauGoiHocTap';
+import { taoMauPythonMoRong } from './mauPythonMoRong';
 
-export type SampleGroupId = 'co_ban' | 'da_ngon_ngu' | 'web_nhieu_tep' | 'goi_hoc_tap';
+export type SampleGroupId =
+  | 'co_ban'
+  | 'da_ngon_ngu'
+  | 'web_nhieu_tep'
+  | 'goi_hoc_tap'
+  | 'python_thuc_hanh';
 
 export interface SampleGroup {
   id: SampleGroupId;
@@ -21,6 +27,7 @@ export function taoDanhMucMau(): SampleGroup[] {
   const coBan = taoDuAnMau();
   const daNgonNgu = taoMauDaNgonNgu();
   const goiMoRong = taoMauGoiHocTap();
+  const pythonMoRong = taoMauPythonMoRong();
 
   const webNhieuTep = goiMoRong.filter((f) => f.folder === 'web_nhieu_tep');
   const goiHocTap = goiMoRong.filter((f) => f.folder !== 'web_nhieu_tep');
@@ -53,6 +60,13 @@ export function taoDanhMucMau(): SampleGroup[] {
       description: 'Đàn piano Tone.js, bóng nảy TS, sóng p5.js, synth Tone.js, biểu đồ Chart.js, game Kaplay 2D và mô hình 3D Three.js chạy offline.',
       badge: `${goiHocTap.length} tệp`,
       files: goiHocTap,
+    },
+    {
+      id: 'python_thuc_hanh',
+      title: 'Python thực hành (Stdlib · Bút rùa SVG · Biểu đồ)',
+      description: '3 mẫu Python 0 KB tải thêm: thống kê thư viện chuẩn, hoa văn ve_hinh.Rua và biểu đồ cột/đường SVG an toàn.',
+      badge: `${pythonMoRong.length} tệp`,
+      files: pythonMoRong,
     },
   ];
 }

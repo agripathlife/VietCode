@@ -1,0 +1,898 @@
+[
+  {
+    "orig": "math",
+    "vi": "toán_học",
+    "group": "Thư viện math",
+    "note": "Thư viện chuẩn cho các phép tính toán học (căn bậc hai, lượng giác, làm tròn, hằng số pi/e).",
+    "exampleOrig": "import math\nprint(math.sqrt(16), math.pi)",
+    "exampleVi": "nhập math\nin_ra(math.sqrt(16), math.pi)"
+  },
+  {
+    "orig": "math.sqrt",
+    "vi": "căn_bậc_hai",
+    "group": "Thư viện math",
+    "note": "Trả về căn bậc hai không âm của một số (kết quả kiểu float).",
+    "exampleOrig": "import math\nmath.sqrt(25)  # 5.0",
+    "exampleVi": "nhập math\nmath.sqrt(25)  # 5.0"
+  },
+  {
+    "orig": "math.pow",
+    "vi": "lũy_thừa",
+    "group": "Thư viện math",
+    "note": "Tính x mũ y dưới dạng số thực (float). Với số nguyên nhanh hơn có thể dùng x ** y.",
+    "exampleOrig": "import math\nmath.pow(2, 10)  # 1024.0",
+    "exampleVi": "nhập math\nmath.pow(2, 10)  # 1024.0"
+  },
+  {
+    "orig": "math.sin",
+    "vi": "sin",
+    "group": "Thư viện math",
+    "note": "Tính sin của góc đo bằng radian (dùng math.radians(độ) để đổi từ độ).",
+    "exampleOrig": "import math\nmath.sin(math.pi / 2)  # 1.0",
+    "exampleVi": "nhập math\nmath.sin(math.pi / 2)  # 1.0"
+  },
+  {
+    "orig": "math.cos",
+    "vi": "cos",
+    "group": "Thư viện math",
+    "note": "Tính cos của góc đo bằng radian.",
+    "exampleOrig": "import math\nmath.cos(0)  # 1.0",
+    "exampleVi": "nhập math\nmath.cos(0)  # 1.0"
+  },
+  {
+    "orig": "math.tan",
+    "vi": "tan",
+    "group": "Thư viện math",
+    "note": "Tính tan của góc đo bằng radian.",
+    "exampleOrig": "import math\nmath.tan(math.pi / 4)  # ~1.0",
+    "exampleVi": "nhập math\nmath.tan(math.pi / 4)  # ~1.0"
+  },
+  {
+    "orig": "math.radians",
+    "vi": "đổi_radian",
+    "group": "Thư viện math",
+    "note": "Đổi góc từ độ sang radian để truyền vào sin, cos, tan.",
+    "exampleOrig": "import math\nmath.cos(math.radians(60))  # 0.5",
+    "exampleVi": "nhập math\nmath.cos(math.radians(60))  # 0.5"
+  },
+  {
+    "orig": "math.degrees",
+    "vi": "đổi_độ",
+    "group": "Thư viện math",
+    "note": "Đổi góc từ radian sang độ.",
+    "exampleOrig": "import math\nmath.degrees(math.pi)  # 180.0",
+    "exampleVi": "nhập math\nmath.degrees(math.pi)  # 180.0"
+  },
+  {
+    "orig": "math.pi",
+    "vi": "số_pi",
+    "group": "Thư viện math",
+    "note": "Hằng số toán học π ≈ 3.141592653589793.",
+    "exampleOrig": "import math\nchu_vi = 2 * math.pi * 5",
+    "exampleVi": "nhập math\nchu_vi = 2 * math.pi * 5"
+  },
+  {
+    "orig": "math.e",
+    "vi": "số_e",
+    "group": "Thư viện math",
+    "note": "Hằng số Euler e ≈ 2.718281828459045.",
+    "exampleOrig": "import math\nprint(round(math.e, 3))",
+    "exampleVi": "nhập math\nin_ra(round(math.e, 3))"
+  },
+  {
+    "orig": "math.floor",
+    "vi": "làm_tròn_xuống",
+    "group": "Thư viện math",
+    "note": "Làm tròn xuống số nguyên gần nhất không lớn hơn x.",
+    "exampleOrig": "import math\nmath.floor(3.9)  # 3",
+    "exampleVi": "nhập math\nmath.floor(3.9)  # 3"
+  },
+  {
+    "orig": "math.ceil",
+    "vi": "làm_tròn_lên",
+    "group": "Thư viện math",
+    "note": "Làm tròn lên số nguyên gần nhất không nhỏ hơn x.",
+    "exampleOrig": "import math\nmath.ceil(3.1)  # 4",
+    "exampleVi": "nhập math\nmath.ceil(3.1)  # 4"
+  },
+  {
+    "orig": "math.fabs",
+    "vi": "trị_tuyệt_đối_thực",
+    "group": "Thư viện math",
+    "note": "Trả về giá trị tuyệt đối dạng số thực (float).",
+    "exampleOrig": "import math\nmath.fabs(-7.5)  # 7.5",
+    "exampleVi": "nhập math\nmath.fabs(-7.5)  # 7.5"
+  },
+  {
+    "orig": "math.factorial",
+    "vi": "giai_thừa",
+    "group": "Thư viện math",
+    "note": "Tính giai thừa n! cho số nguyên không âm n.",
+    "exampleOrig": "import math\nmath.factorial(5)  # 120",
+    "exampleVi": "nhập math\nmath.factorial(5)  # 120"
+  },
+  {
+    "orig": "math.gcd",
+    "vi": "ước_chung_lớn_nhất",
+    "group": "Thư viện math",
+    "note": "Tìm ước chung lớn nhất (ƯCLN) của hai hay nhiều số nguyên.",
+    "exampleOrig": "import math\nmath.gcd(12, 18)  # 6",
+    "exampleVi": "nhập math\nmath.gcd(12, 18)  # 6"
+  },
+  {
+    "orig": "random",
+    "vi": "ngẫu_nhiên",
+    "group": "Thư viện random",
+    "note": "Thư viện chuẩn tạo số giả ngẫu nhiên, bốc thăm, xáo trộn danh sách.",
+    "exampleOrig": "import random\nprint(random.randint(1, 6))",
+    "exampleVi": "nhập random\nin_ra(random.randint(1, 6))"
+  },
+  {
+    "orig": "random.randint",
+    "vi": "số_nguyên_ngẫu_nhiên",
+    "group": "Thư viện random",
+    "note": "Trả về số nguyên ngẫu nhiên trong đoạn [a, b] (gồm cả a và b).",
+    "exampleOrig": "import random\nxuc_xac = random.randint(1, 6)",
+    "exampleVi": "nhập random\nxuc_xac = random.randint(1, 6)"
+  },
+  {
+    "orig": "random.uniform",
+    "vi": "số_thực_ngẫu_nhiên",
+    "group": "Thư viện random",
+    "note": "Trả về số thực ngẫu nhiên nằm trong khoảng [a, b].",
+    "exampleOrig": "import random\nnhiet_do = round(random.uniform(22, 35), 1)",
+    "exampleVi": "nhập random\nnhiet_do = round(random.uniform(22, 35), 1)"
+  },
+  {
+    "orig": "random.choice",
+    "vi": "chọn_ngẫu_nhiên",
+    "group": "Thư viện random",
+    "note": "Chọn ngẫu nhiên 1 phần tử từ danh sách, tuple hoặc chuỗi không rỗng.",
+    "exampleOrig": "import random\nrandom.choice(['Đỏ', 'Xanh', 'Vàng'])",
+    "exampleVi": "nhập random\nrandom.choice(['Đỏ', 'Xanh', 'Vàng'])"
+  },
+  {
+    "orig": "random.choices",
+    "vi": "chọn_nhiều_có_lặp",
+    "group": "Thư viện random",
+    "note": "Chọn k phần tử ngẫu nhiên (có thể trùng lặp), hỗ trợ trọng số weights.",
+    "exampleOrig": "import random\nrandom.choices(['A', 'B'], k=3)",
+    "exampleVi": "nhập random\nrandom.choices(['A', 'B'], k=3)"
+  },
+  {
+    "orig": "random.sample",
+    "vi": "lấy_mẫu_không_lặp",
+    "group": "Thư viện random",
+    "note": "Chọn k phần tử ngẫu nhiên không trùng lặp từ một tập hợp.",
+    "exampleOrig": "import random\nrandom.sample(range(1, 46), 6)",
+    "exampleVi": "nhập random\nrandom.sample(khoảng(1, 46), 6)"
+  },
+  {
+    "orig": "random.shuffle",
+    "vi": "xáo_trộn",
+    "group": "Thư viện random",
+    "note": "Xáo trộn thứ tự các phần tử ngay trên chính danh sách (in-place).",
+    "exampleOrig": "import random\nbai = ['A', 'K', 'Q', 'J']\nrandom.shuffle(bai)",
+    "exampleVi": "nhập random\nbai = ['A', 'K', 'Q', 'J']\nrandom.shuffle(bai)"
+  },
+  {
+    "orig": "random.seed",
+    "vi": "đặt_hạt_giống",
+    "group": "Thư viện random",
+    "note": "Cố định hạt giống để mỗi lần chạy sinh ra cùng một dãy số ngẫu nhiên (dễ kiểm thử).",
+    "exampleOrig": "import random\nrandom.seed(42)",
+    "exampleVi": "nhập random\nrandom.seed(42)"
+  },
+  {
+    "orig": "json",
+    "vi": "dữ_liệu_json",
+    "group": "Thư viện json",
+    "note": "Thư viện chuẩn chuyển đổi qua lại giữa dict/list Python và chuỗi JSON.",
+    "exampleOrig": "import json\ntext = json.dumps({'ten': 'An'}, ensure_ascii=False)",
+    "exampleVi": "nhập json\ntext = json.dumps({'ten': 'An'}, ensure_ascii=Sai)"
+  },
+  {
+    "orig": "json.loads",
+    "vi": "đọc_chuỗi_json",
+    "group": "Thư viện json",
+    "note": "Phân tích chuỗi JSON thành đối tượng Python (dict, list, số, chuỗi, bool).",
+    "exampleOrig": "import json\ndata = json.loads('{\"diem\": 9.5}')",
+    "exampleVi": "nhập json\ndata = json.loads('{\"diem\": 9.5}')"
+  },
+  {
+    "orig": "json.dumps",
+    "vi": "xuất_chuỗi_json",
+    "group": "Thư viện json",
+    "note": "Chuyển dict/list Python thành chuỗi JSON (dùng ensure_ascii=False để giữ dấu tiếng Việt).",
+    "exampleOrig": "import json\nprint(json.dumps({'chao': 'Xin chào'}, ensure_ascii=False, indent=2))",
+    "exampleVi": "nhập json\nin_ra(json.dumps({'chao': 'Xin chào'}, ensure_ascii=sai, indent=2))"
+  },
+  {
+    "orig": "datetime",
+    "vi": "ngày_giờ",
+    "group": "Thư viện datetime",
+    "note": "Thư viện chuẩn xử lý ngày, giờ và khoảng thời gian chênh lệch.",
+    "exampleOrig": "from datetime import datetime\nprint(datetime.now().strftime('%d/%m/%Y'))",
+    "exampleVi": "từ datetime nhập datetime\nin_ra(datetime.now().strftime('%d/%m/%Y'))"
+  },
+  {
+    "orig": "date",
+    "vi": "ngày",
+    "group": "Thư viện datetime",
+    "note": "Đối tượng biểu diễn ngày (năm, tháng, ngày) không kèm giờ.",
+    "exampleOrig": "from datetime import date\nprint(date.today())",
+    "exampleVi": "từ datetime nhập date\nin_ra(date.today())"
+  },
+  {
+    "orig": "timedelta",
+    "vi": "khoảng_thời_gian",
+    "group": "Thư viện datetime",
+    "note": "Biểu diễn độ chênh lệch thời gian để cộng/trừ ngày giờ dễ dàng.",
+    "exampleOrig": "from datetime import date, timedelta\nngay_mai = date.today() + timedelta(days=1)",
+    "exampleVi": "từ datetime nhập date, timedelta\nngay_mai = date.today() + timedelta(days=1)"
+  },
+  {
+    "orig": "strftime",
+    "vi": "định_dạng_thời_gian",
+    "group": "Thư viện datetime",
+    "note": "Chuyển đối tượng ngày/giờ sang chuỗi theo mẫu (%d, %m, %Y, %H, %M).",
+    "exampleOrig": "bay_gio.strftime('%d/%m/%Y %H:%M')",
+    "exampleVi": "bay_gio.strftime('%d/%m/%Y %H:%M')"
+  },
+  {
+    "orig": "collections",
+    "vi": "cấu_trúc_dữ_liệu",
+    "group": "Thư viện collections",
+    "note": "Thư viện chứa Counter, defaultdict, deque giúp xử lý dữ liệu gọn và nhanh.",
+    "exampleOrig": "from collections import Counter\ndem = Counter('xin chao')",
+    "exampleVi": "từ collections nhập Counter\ndem = Counter('xin chao')"
+  },
+  {
+    "orig": "Counter",
+    "vi": "bộ_đếm_tần_suất",
+    "group": "Thư viện collections",
+    "note": "Đếm số lần xuất hiện của từng phần tử trong danh sách hoặc chuỗi.",
+    "exampleOrig": "from collections import Counter\nCounter(['táo', 'cam', 'táo']).most_common(2)",
+    "exampleVi": "từ collections nhập Counter\nCounter(['táo', 'cam', 'táo']).most_common(2)"
+  },
+  {
+    "orig": "defaultdict",
+    "vi": "từ_điển_mặc_định",
+    "group": "Thư viện collections",
+    "note": "Dict tự tạo giá trị mặc định khi truy cập khóa chưa tồn tại (vd defaultdict(list)).",
+    "exampleOrig": "from collections import defaultdict\nnhom = defaultdict(list)",
+    "exampleVi": "từ collections nhập defaultdict\nnhom = defaultdict(list)"
+  },
+  {
+    "orig": "deque",
+    "vi": "hàng_đợi_hai_đầu",
+    "group": "Thư viện collections",
+    "note": "Hàng đợi cho phép thêm/bỏ nhanh ở cả đầu trái và đầu phải.",
+    "exampleOrig": "from collections import deque\nq = deque([1, 2, 3])\nq.appendleft(0)",
+    "exampleVi": "từ collections nhập deque\nq = deque([1, 2, 3])\nq.appendleft(0)"
+  },
+  {
+    "orig": "most_common",
+    "vi": "phổ_biến_nhất",
+    "group": "Thư viện collections",
+    "note": "Trả về n cặp (phần_tử, số_lần) xuất hiện nhiều nhất từ Counter.",
+    "exampleOrig": "dem.most_common(3)",
+    "exampleVi": "dem.most_common(3)"
+  },
+  {
+    "orig": "statistics",
+    "vi": "thống_kê",
+    "group": "Thư viện statistics",
+    "note": "Thư viện chuẩn tính trung bình, trung vị, độ lệch chuẩn không cần cài numpy.",
+    "exampleOrig": "import statistics\nstatistics.mean([7, 8, 9])  # 8",
+    "exampleVi": "nhập statistics\nstatistics.mean([7, 8, 9])  # 8"
+  },
+  {
+    "orig": "statistics.mean",
+    "vi": "trung_bình_cộng",
+    "group": "Thư viện statistics",
+    "note": "Tính giá trị trung bình cộng của một dãy số.",
+    "exampleOrig": "import statistics\nstatistics.mean([6, 8, 10])  # 8",
+    "exampleVi": "nhập statistics\nstatistics.mean([6, 8, 10])  # 8"
+  },
+  {
+    "orig": "statistics.median",
+    "vi": "trung_vị",
+    "group": "Thư viện statistics",
+    "note": "Tìm giá trị nằm chính giữa khi sắp xếp dãy số (ít bị nhiễu bởi ngoại lệ).",
+    "exampleOrig": "import statistics\nstatistics.median([1, 3, 100])  # 3",
+    "exampleVi": "nhập statistics\nstatistics.median([1, 3, 100])  # 3"
+  },
+  {
+    "orig": "statistics.stdev",
+    "vi": "độ_lệch_chuẩn",
+    "group": "Thư viện statistics",
+    "note": "Đo mức độ phân tán của dữ liệu mẫu quanh giá trị trung bình.",
+    "exampleOrig": "import statistics\nround(statistics.stdev([2, 4, 4, 5, 7]), 2)",
+    "exampleVi": "nhập statistics\nround(statistics.stdev([2, 4, 4, 5, 7]), 2)"
+  },
+  {
+    "orig": "re",
+    "vi": "biểu_thức_chính_quy",
+    "group": "Thư viện re",
+    "note": "Thư viện chuẩn tìm kiếm, trích xuất và thay thế chuỗi theo mẫu regex.",
+    "exampleOrig": "import re\nre.findall(r'\\d+', 'Có 3 táo và 12 cam')",
+    "exampleVi": "nhập re\nre.findall(r'\\d+', 'Có 3 táo và 12 cam')"
+  },
+  {
+    "orig": "re.findall",
+    "vi": "tìm_tất_cả_theo_mẫu",
+    "group": "Thư viện re",
+    "note": "Trả về danh sách mọi đoạn chuỗi khớp với mẫu regex.",
+    "exampleOrig": "import re\nre.findall(r'\\d+', '2026-12-30')  # ['2026', '12', '30']",
+    "exampleVi": "nhập re\nre.findall(r'\\d+', '2026-12-30')"
+  },
+  {
+    "orig": "re.search",
+    "vi": "tìm_khớp_đầu_tiên",
+    "group": "Thư viện re",
+    "note": "Tìm vị trí đầu tiên trong chuỗi khớp mẫu regex; trả về Match hoặc None.",
+    "exampleOrig": "import re\nm = re.search(r'\\d+', 'Phòng 402')",
+    "exampleVi": "nhập re\nm = re.search(r'\\d+', 'Phòng 402')"
+  },
+  {
+    "orig": "re.sub",
+    "vi": "thay_thế_theo_mẫu",
+    "group": "Thư viện re",
+    "note": "Thay thế các đoạn chuỗi khớp mẫu regex bằng nội dung mới.",
+    "exampleOrig": "import re\nre.sub(r'\\s+', ' ', 'a   b\\tc')  # 'a b c'",
+    "exampleVi": "nhập re\nre.sub(r'\\s+', ' ', 'a   b\\tc')"
+  },
+  {
+    "orig": "re.match",
+    "vi": "khớp_từ_đầu_chuỗi",
+    "group": "Thư viện re",
+    "note": "Kiểm tra mẫu regex có khớp ngay tại ký tự đầu tiên của chuỗi hay không.",
+    "exampleOrig": "import re\nbool(re.match(r'^0\\d{9}$', '0912345678'))",
+    "exampleVi": "nhập re\nbool(re.match(r'^0\\d{9}$', '0912345678'))"
+  },
+  {
+    "orig": "itertools",
+    "vi": "công_cụ_vòng_lặp",
+    "group": "Thư viện itertools",
+    "note": "Thư viện tạo tổ hợp, hoán vị, tích Descartes và các luồng lặp tiết kiệm bộ nhớ.",
+    "exampleOrig": "import itertools\nlist(itertools.combinations(['A', 'B', 'C'], 2))",
+    "exampleVi": "nhập itertools\nlist(itertools.combinations(['A', 'B', 'C'], 2))"
+  },
+  {
+    "orig": "combinations",
+    "vi": "tổ_hợp",
+    "group": "Thư viện itertools",
+    "note": "Sinh mọi tổ hợp không phân biệt thứ tự gồm r phần tử.",
+    "exampleOrig": "from itertools import combinations\nlist(combinations([1, 2, 3], 2))",
+    "exampleVi": "từ itertools nhập combinations\nlist(combinations([1, 2, 3], 2))"
+  },
+  {
+    "orig": "permutations",
+    "vi": "hoán_vị",
+    "group": "Thư viện itertools",
+    "note": "Sinh mọi cách sắp xếp có phân biệt thứ tự gồm r phần tử.",
+    "exampleOrig": "from itertools import permutations\nlist(permutations(['A', 'B']))",
+    "exampleVi": "từ itertools nhập permutations\nlist(permutations(['A', 'B']))"
+  },
+  {
+    "orig": "list",
+    "vi": "danh_sách",
+    "group": "Hàm tích hợp",
+    "note": "Tạo danh sách có thể thay đổi (mutable) từ iterable bất kỳ hoặc danh sách rỗng.",
+    "exampleOrig": "ds = list(range(5))  # [0, 1, 2, 3, 4]",
+    "exampleVi": "ds = list(khoảng(5))"
+  },
+  {
+    "orig": "dict",
+    "vi": "từ_điển",
+    "group": "Hàm tích hợp",
+    "note": "Tạo bảng ánh xạ khóa → giá trị (key: value) tra cứu cực nhanh.",
+    "exampleOrig": "hs = dict(ten='Minh', diem=9)",
+    "exampleVi": "hs = dict(ten='Minh', diem=9)"
+  },
+  {
+    "orig": "set",
+    "vi": "tập_hợp",
+    "group": "Hàm tích hợp",
+    "note": "Tập hợp các phần tử không trùng lặp, hỗ trợ hợp/giao/hiệu nhanh.",
+    "exampleOrig": "duy_nhat = set([1, 2, 2, 3])  # {1, 2, 3}",
+    "exampleVi": "duy_nhat = set([1, 2, 2, 3])"
+  },
+  {
+    "orig": "tuple",
+    "vi": "bộ_giá_trị_cố_định",
+    "group": "Hàm tích hợp",
+    "note": "Danh sách bất biến (không sửa được phần tử sau khi tạo), hợp làm tọa độ hoặc khóa dict.",
+    "exampleOrig": "diem = tuple([10, 20])  # (10, 20)",
+    "exampleVi": "diem = tuple([10, 20])"
+  },
+  {
+    "orig": "bool",
+    "vi": "kiểu_đúng_sai",
+    "group": "Hàm tích hợp",
+    "note": "Ép giá trị sang True hoặc False (0, '', [], None → False).",
+    "exampleOrig": "bool([])  # False\nbool('ok')  # True",
+    "exampleVi": "bool([])  # False"
+  },
+  {
+    "orig": "enumerate",
+    "vi": "lặp_kèm_chỉ_số",
+    "group": "Hàm tích hợp",
+    "note": "Trả về cả số thứ tự và giá trị khi duyệt danh sách bằng vòng lặp for.",
+    "exampleOrig": "for i, ten in enumerate(['An', 'Bình'], start=1):\n    print(i, ten)",
+    "exampleVi": "cho i, ten trong enumerate(['An', 'Bình'], start=1):\n    in_ra(i, ten)"
+  },
+  {
+    "orig": "zip",
+    "vi": "ghép_song_song",
+    "group": "Hàm tích hợp",
+    "note": "Ghép từng cặp phần tử tương ứng từ 2 hay nhiều danh sách để duyệt cùng lúc.",
+    "exampleOrig": "for ten, diem in zip(['An', 'Bình'], [8, 9]):\n    print(ten, diem)",
+    "exampleVi": "cho ten, diem trong zip(['An', 'Bình'], [8, 9]):\n    in_ra(ten, diem)"
+  },
+  {
+    "orig": "sorted",
+    "vi": "sắp_xếp_mới",
+    "group": "Hàm tích hợp",
+    "note": "Trả về danh sách mới đã sắp xếp tăng dần (thêm reverse=True để giảm dần).",
+    "exampleOrig": "sorted([5, 1, 9, 3], reverse=True)  # [9, 5, 3, 1]",
+    "exampleVi": "sorted([5, 1, 9, 3], reverse=đúng)"
+  },
+  {
+    "orig": "reversed",
+    "vi": "đảo_ngược_luồng",
+    "group": "Hàm tích hợp",
+    "note": "Tạo bộ lặp duyệt ngược từ cuối về đầu mà không làm hỏng danh sách gốc.",
+    "exampleOrig": "list(reversed([1, 2, 3]))  # [3, 2, 1]",
+    "exampleVi": "list(reversed([1, 2, 3]))"
+  },
+  {
+    "orig": "abs",
+    "vi": "giá_trị_tuyệt_đối",
+    "group": "Hàm tích hợp",
+    "note": "Trả về khoảng cách tới 0 (luôn không âm).",
+    "exampleOrig": "abs(-42)  # 42",
+    "exampleVi": "abs(-42)  # 42"
+  },
+  {
+    "orig": "round",
+    "vi": "làm_tròn",
+    "group": "Hàm tích hợp",
+    "note": "Làm tròn số thực đến n chữ số thập phân (mặc định làm tròn về số nguyên).",
+    "exampleOrig": "round(3.14159, 2)  # 3.14",
+    "exampleVi": "round(3.14159, 2)  # 3.14"
+  },
+  {
+    "orig": "input",
+    "vi": "nhập_bàn_phím",
+    "group": "Hàm tích hợp",
+    "note": "Đọc một dòng chữ người dùng nhập vào (trong trình duyệt Pyodide có thể bị giới hạn hộp thoại).",
+    "exampleOrig": "ten = input('Tên bạn là gì? ')",
+    "exampleVi": "ten = input('Tên bạn là gì? ')"
+  },
+  {
+    "orig": "isinstance",
+    "vi": "kiểm_tra_kiểu",
+    "group": "Hàm tích hợp",
+    "note": "Kiểm tra xem một đối tượng có thuộc kiểu/lớp chỉ định hay không.",
+    "exampleOrig": "isinstance(10, int)  # True",
+    "exampleVi": "isinstance(10, int)  # True"
+  },
+  {
+    "orig": "type",
+    "vi": "xem_kiểu_dữ_liệu",
+    "group": "Hàm tích hợp",
+    "note": "Trả về kiểu dữ liệu hiện tại của một giá trị.",
+    "exampleOrig": "type([1, 2]).__name__  # 'list'",
+    "exampleVi": "type([1, 2]).__name__  # 'list'"
+  },
+  {
+    "orig": "map",
+    "vi": "ánh_xạ",
+    "group": "Hàm tích hợp",
+    "note": "Áp dụng một hàm lên từng phần tử của danh sách.",
+    "exampleOrig": "list(map(lambda x: x * 2, [1, 2, 3]))  # [2, 4, 6]",
+    "exampleVi": "list(map(hàm_ẩn x: x * 2, [1, 2, 3]))"
+  },
+  {
+    "orig": "filter",
+    "vi": "lọc",
+    "group": "Hàm tích hợp",
+    "note": "Chỉ giữ lại các phần tử làm hàm điều kiện trả về đúng.",
+    "exampleOrig": "list(filter(lambda x: x % 2 == 0, [1, 2, 3, 4]))",
+    "exampleVi": "list(filter(hàm_ẩn x: x % 2 == 0, [1, 2, 3, 4]))"
+  },
+  {
+    "orig": "any",
+    "vi": "có_ít_nhất_một_đúng",
+    "group": "Hàm tích hợp",
+    "note": "Trả về True nếu có ít nhất 1 phần tử mang giá trị đúng.",
+    "exampleOrig": "any([False, True, False])  # True",
+    "exampleVi": "any([sai, đúng, sai])"
+  },
+  {
+    "orig": "all",
+    "vi": "tất_cả_đều_đúng",
+    "group": "Hàm tích hợp",
+    "note": "Trả về True chỉ khi mọi phần tử đều mang giá trị đúng.",
+    "exampleOrig": "all([x > 0 for x in [1, 2, 3]])  # True",
+    "exampleVi": "all([x > 0 cho x trong [1, 2, 3]])"
+  },
+  {
+    "orig": "append",
+    "vi": "thêm_vào_cuối",
+    "group": "Phương thức list",
+    "note": "Thêm 1 phần tử mới vào cuối danh sách (thay đổi trực tiếp danh sách gốc).",
+    "exampleOrig": "ds = [1, 2]\nds.append(3)  # [1, 2, 3]",
+    "exampleVi": "ds = [1, 2]\nds.append(3)"
+  },
+  {
+    "orig": "extend",
+    "vi": "nối_nhiều_phần_tử",
+    "group": "Phương thức list",
+    "note": "Nối toàn bộ phần tử từ một danh sách khác vào cuối danh sách hiện tại.",
+    "exampleOrig": "ds = [1, 2]\nds.extend([3, 4])  # [1, 2, 3, 4]",
+    "exampleVi": "ds = [1, 2]\nds.extend([3, 4])"
+  },
+  {
+    "orig": "insert",
+    "vi": "chèn_tại_vị_trí",
+    "group": "Phương thức list",
+    "note": "Chèn phần tử vào đúng vị trí chỉ số index chỉ định.",
+    "exampleOrig": "ds = ['a', 'c']\nds.insert(1, 'b')  # ['a', 'b', 'c']",
+    "exampleVi": "ds = ['a', 'c']\nds.insert(1, 'b')"
+  },
+  {
+    "orig": "pop",
+    "vi": "lấy_và_xóa",
+    "group": "Phương thức list/dict",
+    "note": "Xóa và trả về phần tử ở cuối (hoặc tại chỉ số/khóa truyền vào).",
+    "exampleOrig": "cuoi = ds.pop()",
+    "exampleVi": "cuoi = ds.pop()"
+  },
+  {
+    "orig": "remove",
+    "vi": "xóa_theo_giá_trị",
+    "group": "Phương thức list",
+    "note": "Xóa phần tử đầu tiên có giá trị khớp với đối số truyền vào.",
+    "exampleOrig": "ds = ['táo', 'cam', 'táo']\nds.remove('táo')",
+    "exampleVi": "ds = ['táo', 'cam', 'táo']\nds.remove('táo')"
+  },
+  {
+    "orig": "clear",
+    "vi": "xóa_hết",
+    "group": "Phương thức list/dict",
+    "note": "Làm rỗng toàn bộ danh sách, từ điển hoặc tập hợp.",
+    "exampleOrig": "ds.clear()  # []",
+    "exampleVi": "ds.clear()"
+  },
+  {
+    "orig": "sort",
+    "vi": "sắp_xếp_tại_chỗ",
+    "group": "Phương thức list",
+    "note": "Sắp xếp trực tiếp danh sách gốc (trả về None; muốn bản sao mới dùng sorted()).",
+    "exampleOrig": "diem = [7, 9, 6]\ndiem.sort(reverse=True)",
+    "exampleVi": "diem = [7, 9, 6]\ndiem.sort(reverse=đúng)"
+  },
+  {
+    "orig": "reverse",
+    "vi": "đảo_ngược_tại_chỗ",
+    "group": "Phương thức list",
+    "note": "Đảo ngược thứ tự các phần tử ngay trên danh sách gốc.",
+    "exampleOrig": "ds = [1, 2, 3]\nds.reverse()  # [3, 2, 1]",
+    "exampleVi": "ds = [1, 2, 3]\nds.reverse()"
+  },
+  {
+    "orig": "copy",
+    "vi": "tạo_bản_sao_nông",
+    "group": "Phương thức list/dict",
+    "note": "Tạo bản sao nông để sửa đổi không ảnh hưởng danh sách/dict gốc.",
+    "exampleOrig": "ban_sao = ds.copy()",
+    "exampleVi": "ban_sao = ds.copy()"
+  },
+  {
+    "orig": "count",
+    "vi": "đếm_số_lần",
+    "group": "Phương thức list/str",
+    "note": "Đếm số lần một giá trị hoặc chuỗi con xuất hiện.",
+    "exampleOrig": "'banana'.count('a')  # 3",
+    "exampleVi": "'banana'.count('a')  # 3"
+  },
+  {
+    "orig": "split",
+    "vi": "tách_chuỗi",
+    "group": "Phương thức str",
+    "note": "Tách chuỗi thành danh sách theo ký tự phân cách (mặc định là khoảng trắng).",
+    "exampleOrig": "'a,b,c'.split(',')  # ['a', 'b', 'c']",
+    "exampleVi": "'a,b,c'.split(',')"
+  },
+  {
+    "orig": "join",
+    "vi": "ghép_chuỗi",
+    "group": "Phương thức str",
+    "note": "Nối danh sách chuỗi lại với nhau bằng chuỗi phân cách đứng trước dấu chấm.",
+    "exampleOrig": "' - '.join(['Hà Nội', 'Đà Nẵng', 'TP.HCM'])",
+    "exampleVi": "' - '.join(['Hà Nội', 'Đà Nẵng', 'TP.HCM'])"
+  },
+  {
+    "orig": "strip",
+    "vi": "cắt_khoảng_trắng",
+    "group": "Phương thức str",
+    "note": "Loại bỏ khoảng trắng (hoặc ký tự chỉ định) ở cả hai đầu chuỗi.",
+    "exampleOrig": "'  xin chào  '.strip()  # 'xin chào'",
+    "exampleVi": "'  xin chào  '.strip()"
+  },
+  {
+    "orig": "replace",
+    "vi": "thay_thế_chuỗi",
+    "group": "Phương thức str",
+    "note": "Trả về chuỗi mới sau khi thay thế mọi đoạn cũ bằng đoạn mới.",
+    "exampleOrig": "'chào bạn'.replace('bạn', 'VNCODE')",
+    "exampleVi": "'chào bạn'.replace('bạn', 'VNCODE')"
+  },
+  {
+    "orig": "lower",
+    "vi": "chữ_thường",
+    "group": "Phương thức str",
+    "note": "Chuyển toàn bộ chuỗi sang chữ viết thường.",
+    "exampleOrig": "'Python'.lower()  # 'python'",
+    "exampleVi": "'Python'.lower()"
+  },
+  {
+    "orig": "upper",
+    "vi": "chữ_hoa",
+    "group": "Phương thức str",
+    "note": "Chuyển toàn bộ chuỗi sang chữ in hoa.",
+    "exampleOrig": "'vn'.upper()  # 'VN'",
+    "exampleVi": "'vn'.upper()"
+  },
+  {
+    "orig": "startswith",
+    "vi": "bắt_đầu_bằng",
+    "group": "Phương thức str",
+    "note": "Kiểm tra chuỗi có mở đầu bằng tiền tố chỉ định hay không.",
+    "exampleOrig": "'bao_cao.py'.startswith('bao_cao')  # True",
+    "exampleVi": "'bao_cao.py'.startswith('bao_cao')"
+  },
+  {
+    "orig": "endswith",
+    "vi": "kết_thúc_bằng",
+    "group": "Phương thức str",
+    "note": "Kiểm tra chuỗi có kết thúc bằng hậu tố chỉ định hay không.",
+    "exampleOrig": "'anh.svg'.endswith('.svg')  # True",
+    "exampleVi": "'anh.svg'.endswith('.svg')"
+  },
+  {
+    "orig": "get",
+    "vi": "lấy_an_toàn",
+    "group": "Phương thức dict",
+    "note": "Lấy giá trị theo khóa mà không báo KeyError; có thể truyền giá trị mặc định.",
+    "exampleOrig": "hs = {'ten': 'An'}\nhs.get('tuoi', 0)  # 0",
+    "exampleVi": "hs = {'ten': 'An'}\nhs.get('tuoi', 0)"
+  },
+  {
+    "orig": "keys",
+    "vi": "danh_sách_khóa",
+    "group": "Phương thức dict",
+    "note": "Trả về tập xem chứa toàn bộ các khóa (keys) trong từ điển.",
+    "exampleOrig": "list({'a': 1, 'b': 2}.keys())  # ['a', 'b']",
+    "exampleVi": "list({'a': 1, 'b': 2}.keys())"
+  },
+  {
+    "orig": "values",
+    "vi": "danh_sách_giá_trị",
+    "group": "Phương thức dict",
+    "note": "Trả về tập xem chứa toàn bộ các giá trị (values) trong từ điển.",
+    "exampleOrig": "sum({'toan': 8, 'van': 9}.values())  # 17",
+    "exampleVi": "tổng({'toan': 8, 'van': 9}.values())"
+  },
+  {
+    "orig": "items",
+    "vi": "cặp_khóa_giá_trị",
+    "group": "Phương thức dict",
+    "note": "Trả về các cặp (khóa, giá trị) để duyệt đồng thời trong vòng lặp for.",
+    "exampleOrig": "for k, v in diem.items():\n    print(k, v)",
+    "exampleVi": "cho k, v trong diem.items():\n    in_ra(k, v)"
+  },
+  {
+    "orig": "update",
+    "vi": "cập_nhật_từ_điển",
+    "group": "Phương thức dict",
+    "note": "Gộp hoặc ghi đè các cặp khóa-giá trị từ từ điển khác vào từ điển hiện tại.",
+    "exampleOrig": "cau_hinh.update({'am_luong': 80})",
+    "exampleVi": "cau_hinh.update({'am_luong': 80})"
+  },
+  {
+    "orig": "ve_hinh",
+    "vi": "vẽ_hình_svg",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Mô-đun vẽ vector SVG tích hợp sẵn trong Pyodide Worker — không tải thêm thư viện, chạy mượt trên điện thoại.",
+    "exampleOrig": "import ve_hinh\nve_hinh.tao_khung(480, 320)\nve_hinh.ve_hinh_tron(240, 160, 60)",
+    "exampleVi": "nhập ve_hinh\nve_hinh.tao_khung(480, 320)\nve_hinh.ve_hinh_tron(240, 160, 60)"
+  },
+  {
+    "orig": "tao_khung",
+    "vi": "tạo_khung_vẽ",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Khởi tạo khung vẽ SVG mới với chiều rộng, chiều cao, màu nền và tiêu đề tùy chọn.",
+    "exampleOrig": "ve_hinh.tao_khung(480, 320, '#0f172a', 'Hoa văn')",
+    "exampleVi": "ve_hinh.tao_khung(480, 320, '#0f172a', 'Hoa văn')"
+  },
+  {
+    "orig": "xoa_khung",
+    "vi": "xóa_khung_vẽ",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Xóa toàn bộ hình đã vẽ trên khung hiện tại và tùy chọn đổi màu nền.",
+    "exampleOrig": "ve_hinh.xoa_khung('#0f172a')",
+    "exampleVi": "ve_hinh.xoa_khung('#0f172a')"
+  },
+  {
+    "orig": "ve_duong",
+    "vi": "vẽ_đường_thẳng",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Vẽ một đoạn thẳng từ (x1, y1) tới (x2, y2) với màu sắc và độ dày tùy chỉnh.",
+    "exampleOrig": "ve_hinh.ve_duong(20, 20, 200, 120, '#38bdf8', 3)",
+    "exampleVi": "ve_hinh.ve_duong(20, 20, 200, 120, '#38bdf8', 3)"
+  },
+  {
+    "orig": "ve_hinh_chu_nhat",
+    "vi": "vẽ_hình_chữ_nhật",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Vẽ hình chữ nhật (hỗ trợ bo góc, màu tô, màu viền và độ mờ).",
+    "exampleOrig": "ve_hinh.ve_hinh_chu_nhat(40, 40, 120, 80, '#22d3ee', bo_goc=10)",
+    "exampleVi": "ve_hinh.ve_hinh_chu_nhat(40, 40, 120, 80, '#22d3ee', bo_goc=10)"
+  },
+  {
+    "orig": "ve_hinh_tron",
+    "vi": "vẽ_hình_tròn",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Vẽ hình tròn tại tâm (cx, cy) với bán kính r.",
+    "exampleOrig": "ve_hinh.ve_hinh_tron(240, 160, 50, '#a855f7')",
+    "exampleVi": "ve_hinh.ve_hinh_tron(240, 160, 50, '#a855f7')"
+  },
+  {
+    "orig": "ve_da_giac",
+    "vi": "vẽ_đa_giác",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Vẽ đường gấp khúc hoặc đa giác khép kín từ danh sách tọa độ [(x, y), ...].",
+    "exampleOrig": "ve_hinh.ve_da_giac([(50, 200), (150, 60), (250, 200)], '#f59e0b')",
+    "exampleVi": "ve_hinh.ve_da_giac([(50, 200), (150, 60), (250, 200)], '#f59e0b')"
+  },
+  {
+    "orig": "ve_chu",
+    "vi": "vẽ_chữ",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Hiển thị nhãn văn bản an toàn lên khung vẽ SVG tại vị trí (x, y).",
+    "exampleOrig": "ve_hinh.ve_chu(240, 30, 'Xin chào SVG!', '#f8fafc', 16, 'middle', True)",
+    "exampleVi": "ve_hinh.ve_chu(240, 30, 'Xin chào SVG!', '#f8fafc', 16, 'middle', đúng)"
+  },
+  {
+    "orig": "ve_cot",
+    "vi": "vẽ_biểu_đồ_cột",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Vẽ nhanh biểu đồ cột tự căn tỷ lệ, lưới nền và nhãn giá trị (không cần matplotlib).",
+    "exampleOrig": "ve_hinh.ve_cot(['T2', 'T3', 'T4'], [2, 3.5, 4], 'Giờ học Python')",
+    "exampleVi": "ve_hinh.ve_cot(['T2', 'T3', 'T4'], [2, 3.5, 4], 'Giờ học Python')"
+  },
+  {
+    "orig": "ve_duong_bieu_do",
+    "vi": "vẽ_biểu_đồ_đường",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Vẽ nhanh biểu đồ đường theo chuỗi nhãn và giá trị số.",
+    "exampleOrig": "ve_hinh.ve_duong_bieu_do(['T2', 'T3', 'T4'], [2, 3.5, 4], 'Tiến độ học')",
+    "exampleVi": "ve_hinh.ve_duong_bieu_do(['T2', 'T3', 'T4'], [2, 3.5, 4], 'Tiến độ học')"
+  },
+  {
+    "orig": "hien_thi",
+    "vi": "hiển_thị_khung_vẽ",
+    "group": "Đồ họa VNCODE (0 KB)",
+    "note": "Đẩy khung vẽ SVG hiện tại sang tab Xem (Preview). Tự động gọi khi chương trình kết thúc nếu có nét vẽ.",
+    "exampleOrig": "ve_hinh.hien_thi()",
+    "exampleVi": "ve_hinh.hien_thi()"
+  },
+  {
+    "orig": "Rua",
+    "vi": "bút_rùa",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Bút vẽ kiểu Turtle mini: đi tới, xoay góc, nhấc/hạ bút và gom nét thành polyline mượt.",
+    "exampleOrig": "r = ve_hinh.Rua()\nr.tien(80)\nr.quay_phai(90)",
+    "exampleVi": "r = ve_hinh.Rua()\nr.tien(80)\nr.quay_phai(90)"
+  },
+  {
+    "orig": "tien",
+    "vi": "đi_tới",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Di chuyển bút rùa về phía trước một khoảng pixel (vẽ nếu bút đang hạ).",
+    "exampleOrig": "r.tien(60)",
+    "exampleVi": "r.tien(60)"
+  },
+  {
+    "orig": "lui",
+    "vi": "đi_lùi",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Di chuyển bút rùa lùi lại phía sau mà không đổi hướng.",
+    "exampleOrig": "r.lui(40)",
+    "exampleVi": "r.lui(40)"
+  },
+  {
+    "orig": "quay_phai",
+    "vi": "quay_phải",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Xoay hướng bút rùa sang phải theo số độ.",
+    "exampleOrig": "r.quay_phai(144)",
+    "exampleVi": "r.quay_phai(144)"
+  },
+  {
+    "orig": "quay_trai",
+    "vi": "quay_trái",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Xoay hướng bút rùa sang trái theo số độ.",
+    "exampleOrig": "r.quay_trai(60)",
+    "exampleVi": "r.quay_trai(60)"
+  },
+  {
+    "orig": "nhac_but",
+    "vi": "nhấc_bút",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Nhấc bút lên để di chuyển sang vị trí khác mà không để lại nét vẽ.",
+    "exampleOrig": "r.nhac_but()\nr.dat_vi_tri(120, 120)\nr.ha_but()",
+    "exampleVi": "r.nhac_but()\nr.dat_vi_tri(120, 120)\nr.ha_but()"
+  },
+  {
+    "orig": "ha_but",
+    "vi": "hạ_bút",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Hạ bút xuống để tiếp tục vẽ khi di chuyển.",
+    "exampleOrig": "r.ha_but()",
+    "exampleVi": "r.ha_but()"
+  },
+  {
+    "orig": "mau_but",
+    "vi": "đổi_màu_bút",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Đổi màu nét vẽ cho các bước di chuyển tiếp theo của bút rùa.",
+    "exampleOrig": "r.mau_but('#f472b6')",
+    "exampleVi": "r.mau_but('#f472b6')"
+  },
+  {
+    "orig": "do_day",
+    "vi": "độ_dày_nét",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Đặt độ dày nét vẽ tính bằng pixel cho bút rùa.",
+    "exampleOrig": "r.do_day(2.5)",
+    "exampleVi": "r.do_day(2.5)"
+  },
+  {
+    "orig": "dat_vi_tri",
+    "vi": "đặt_vị_trí",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Di chuyển bút rùa tới tọa độ tuyệt đối (x, y).",
+    "exampleOrig": "r.dat_vi_tri(240, 160)",
+    "exampleVi": "r.dat_vi_tri(240, 160)"
+  },
+  {
+    "orig": "dat_goc",
+    "vi": "đặt_góc",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Đặt hướng tuyệt đối cho bút rùa (0° sang phải, -90° hướng lên trên).",
+    "exampleOrig": "r.dat_goc(-90)",
+    "exampleVi": "r.dat_goc(-90)"
+  },
+  {
+    "orig": "to_tron",
+    "vi": "chấm_tròn",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Vẽ một hình tròn nhỏ ngay tại vị trí hiện tại của bút rùa.",
+    "exampleOrig": "r.to_tron(6, '#fbbf24')",
+    "exampleVi": "r.to_tron(6, '#fbbf24')"
+  },
+  {
+    "orig": "hoan_tat",
+    "vi": "hoàn_tất_bút_rùa",
+    "group": "Đồ họa Rùa (Turtle)",
+    "note": "Chốt nét vẽ cuối cùng của bút rùa và gửi khung hình SVG lên màn hình Xem.",
+    "exampleOrig": "r.hoan_tat()",
+    "exampleVi": "r.hoan_tat()"
+  }
+]

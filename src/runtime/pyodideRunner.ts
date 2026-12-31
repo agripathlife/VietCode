@@ -1,10 +1,12 @@
 import PyodideWorker from './pyodideWorker?worker';
 import type { PyodideWorkerRequest, PyodideWorkerResponse } from './pyodideWorker';
+import { chuanHoaPythonVisual, type PythonVisualScene } from './pythonVisualSchema';
 
 export interface RunPythonCallbacks {
   onStdout: (line: string) => void;
   onStderr: (line: string, vnLine?: number) => void;
   onStatus?: (msg: string) => void;
+  onVisual?: (scene: PythonVisualScene) => void;
 }
 
 interface ActivePythonRun {
@@ -48,6 +50,11 @@ function taoWorkerNeuCan(): Worker {
     }
     if (msg.type === 'stderr') {
       activeRun.callbacks.onStderr(msg.line, msg.vnLine);
+      return;
+    }
+    if (msg.type === 'visual') {
+      const scene = chuanHoaPythonVisual(msg.scene);
+      if (scene) activeRun.callbacks.onVisual?.(scene);
       return;
     }
     if (msg.type === 'error') {
